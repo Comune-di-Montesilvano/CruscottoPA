@@ -33,7 +33,7 @@ RUN CGO_ENABLED=0 GOOS=linux \
   ./cmd/server
 
 # ── Stage 2: Runtime ─────────────────────────────────────────────────────────
-FROM alpine:3.24
+FROM alpine:3.25
 
 ARG VERSION=dev
 LABEL org.opencontainers.image.version="${VERSION}"
