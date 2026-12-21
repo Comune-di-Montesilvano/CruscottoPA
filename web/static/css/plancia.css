@@ -1,34 +1,34 @@
 /* Plancia: direzione "chiaro istituzionale" con tile pastello (vedi spec plancia v2). */
 body.plancia {
-	/* Colori: solo token. Il tema scuro li ridefinisce in fondo al file (prefers-color-scheme). */
-	--p-blue-1: #0b3a7e; --p-blue-2: #1565c0; --p-blue-3: #1e88e5;
+	/* Colori: solo token, ognuno con light-dark(<chiaro>, <scuro>); sceglie color-scheme (data-tema su <html>, app.css). */
+	--p-blue-1: light-dark(#0b3a7e, #a9c9ff); --p-blue-2: light-dark(#1565c0, #7ab0f5); --p-blue-3: light-dark(#1e88e5, #5b9cf0);
 	/* blu pieno sotto testo bianco (bottoni, punti, avatar) */
-	--p-blue-solid: #1565c0; --p-blue-solid-2: #0b3a7e; --p-ring: #1565c0;
+	--p-blue-solid: light-dark(#1565c0, #2563c9); --p-blue-solid-2: light-dark(#0b3a7e, #1b4f9f); --p-ring: light-dark(#1565c0, #5b9cf0);
 	/* anelli di focus: velati al chiaro, pieni al buio (contrasto ≥ 3:1 sul fondo scuro) */
-	--p-focus: color-mix(in srgb, var(--p-ring) 45%, transparent); --p-focus-soft: color-mix(in srgb, var(--p-ring) 30%, transparent); --p-focus-glow: color-mix(in srgb, var(--p-ring) 25%, transparent);
+	--p-focus: light-dark(color-mix(in srgb, var(--p-ring) 45%, transparent), var(--p-ring)); --p-focus-soft: light-dark(color-mix(in srgb, var(--p-ring) 30%, transparent), var(--p-ring)); --p-focus-glow: light-dark(color-mix(in srgb, var(--p-ring) 25%, transparent), var(--p-ring));
 	/* fasce blu (testata, pagine secondarie, Assistenza) e loro bottoni bianchi; --p-on-fill = testo sui fondi pieni (blu, rosso, verde) */
-	--p-band-1: #0b3a7e; --p-band-2: #1565c0; --p-band-3: #1e88e5; --p-on-fill: #fff;
-	--p-band-cta-bg: #fff; --p-band-cta-hover: #eff6ff; --p-band-cta-text: #1565c0; --p-band-cta-text-2: #0b3a7e;
-	--p-page: #f4f6fa; --p-text: #101828; --p-text-2: #344054; --p-text-3: #667085; --p-text-4: #98a2b3;
-	--p-surface: #fff; --p-surface-2: #f2f4f7; --p-badge-bg: #eef1f5;
-	--p-line: #e4e7ec; --p-line-2: #d0d5dd; --p-field-line: #c5ccd6; --p-field-bg: #fff;
-	--p-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
-	--p-shadow-c: #101828; --p-shadow-deep: #000;
-	--p-hover-bg: #eff6ff; --p-active-bg: #eff4ff; --p-blue-soft: #e8f0fe; --p-badge-earned: #e3eefc; --p-blue-ring: #dbeafe; --p-blue-edge: #d1e0ff;
-	--p-urgent: #d92d20; --p-urgent-bg: #fef3f2; --p-maint: #f79009; --p-maint-bg: #fef0c7; --p-news: #1570ef; --p-news-bg: #eff8ff;
-	--p-red-solid: #b42318; --p-red-solid-2: #e5372b; --p-red-text: #b42318; --p-red-soft: #fda29b; --p-red-glow: #ff5a4b;
-	--p-cta-bg: #fff; --p-cta-hover: #fee4e2;
-	--p-green: #2e7d32; --p-green-text: #027a48; --p-green-hover: #1b7f3b;
-	--p-amber-text: #b54708; --p-maint-text: #93370d; --p-star: #f5a524; --p-hot: #e8590c;
-	--p-together-text: #cfe0f7; --p-milestone: #fff3c4; --p-milestone-line: #8a6d1f;
+	--p-band-1: light-dark(#0b3a7e, #0a2350); --p-band-2: light-dark(#1565c0, #0f3a78); --p-band-3: light-dark(#1e88e5, #16509a); --p-on-fill: light-dark(#fff, #fff);
+	--p-band-cta-bg: light-dark(#fff, #e6edf8); --p-band-cta-hover: light-dark(#eff6ff, #d4e0f2); --p-band-cta-text: light-dark(#1565c0, #0f3a78); --p-band-cta-text-2: light-dark(#0b3a7e, #0a2350);
+	--p-page: light-dark(#f4f6fa, #0f1420); --p-text: light-dark(#101828, #e8ecf3); --p-text-2: light-dark(#344054, #c3cbd8); --p-text-3: light-dark(#667085, #98a3b5); --p-text-4: light-dark(#98a2b3, #7a879b);
+	--p-surface: light-dark(#fff, #171e2c); --p-surface-2: light-dark(#f2f4f7, #1f2838); --p-badge-bg: light-dark(#eef1f5, #232c3c);
+	--p-line: light-dark(#e4e7ec, #2a3446); --p-line-2: light-dark(#d0d5dd, #3a4558); --p-field-line: light-dark(#c5ccd6, #3a465b); --p-field-bg: light-dark(#fff, #111827);
+	--p-shadow: 0 1px 2px light-dark(rgba(16, 24, 40, .06), rgba(0, 0, 0, .4)), 0 1px 3px light-dark(rgba(16, 24, 40, .08), transparent), 0 0 0 1px light-dark(transparent, #232c3c);
+	--p-shadow-c: light-dark(#101828, #000); --p-shadow-deep: light-dark(#000, #000);
+	--p-hover-bg: light-dark(#eff6ff, #1c2b47); --p-active-bg: light-dark(#eff4ff, #1f3050); --p-blue-soft: light-dark(#e8f0fe, #1c2b47); --p-badge-earned: light-dark(#e3eefc, #1c2b47); --p-blue-ring: light-dark(#dbeafe, #22355a); --p-blue-edge: light-dark(#d1e0ff, #2a4270);
+	--p-urgent: light-dark(#d92d20, #f97066); --p-urgent-bg: light-dark(#fef3f2, #3a1a1c); --p-maint: light-dark(#f79009, #fdb022); --p-maint-bg: light-dark(#fef0c7, #3a2b12); --p-news: light-dark(#1570ef, #5b9cf0); --p-news-bg: light-dark(#eff8ff, #16233a);
+	--p-red-solid: light-dark(#b42318, #b42318); --p-red-solid-2: light-dark(#e5372b, #d92d20); --p-red-text: light-dark(#b42318, #ff9b93); --p-red-soft: light-dark(#fda29b, #a83a33); --p-red-glow: light-dark(#ff5a4b, #ff5a4b);
+	--p-cta-bg: light-dark(#fff, #fff); --p-cta-hover: light-dark(#fee4e2, #fee4e2);
+	--p-green: light-dark(#2e7d32, #2e7d32); --p-green-text: light-dark(#027a48, #6ce9a6); --p-green-hover: light-dark(#1b7f3b, #6ce9a6);
+	--p-amber-text: light-dark(#b54708, #fdb022); --p-maint-text: light-dark(#93370d, #fec84b); --p-star: light-dark(#f5a524, #f5a524); --p-hot: light-dark(#e8590c, #ff8a4c);
+	--p-together-text: light-dark(#cfe0f7, #cfe0f7); --p-milestone: light-dark(#fff3c4, #fff3c4); --p-milestone-line: light-dark(#8a6d1f, #8a6d1f);
 	/* tile: pastello = colore dell'app al 15% su --tile-base; riquadro icona sempre chiaro */
-	--tile-base: #fff; --p-icon-box: rgba(255, 255, 255, .82);
+	--tile-base: light-dark(#fff, #1c2333); --p-icon-box: light-dark(rgba(255, 255, 255, .82), #fff);
 	background: var(--p-page); color: var(--p-text);
 	/* Rientro laterale comune: su schermi larghi allinea testata, ricerca e avvisi alla griglia (.layout, max 1500px). */
 	--p-gutter: max(2rem, calc(50% - 750px + 2rem));
 }
 /* Sfondo dietro i dialog: token su ::backdrop, che nei motori meno recenti non eredita dalla pagina. */
-::backdrop { --p-backdrop: rgba(16, 24, 40, .45); --p-urgent-backdrop: rgba(60, 8, 8, .72); }
+::backdrop { --p-backdrop: light-dark(rgba(16, 24, 40, .45), rgba(0, 0, 0, .6)); --p-urgent-backdrop: light-dark(rgba(60, 8, 8, .72), rgba(30, 4, 4, .8)); }
 
 /* ── Testata ─────────────────────────────────────────── */
 .hero { background: linear-gradient(120deg, var(--p-band-1) 0%, var(--p-band-2) 55%, var(--p-band-3) 100%); color: var(--p-on-fill); padding: 1.3rem var(--p-gutter) 3.2rem; position: relative; overflow: hidden; }
@@ -481,10 +481,10 @@ dialog.ticket .ticket-remove { border: 0; padding: 0 .3rem; background: none; fo
 
 /* ── Ticket: stati, widget, elenco, conversazione ───────────────────────── */
 /* Ogni stato ha un colore: barra a sinistra delle righe ed etichetta. */
-.st-new { --st: #1570ef; --st-bg: #eff8ff; }
-.st-open { --st: #0e9384; --st-bg: #f0fdf9; }
-.st-pending { --st: var(--p-amber-text); --st-bg: #fef0c7; }
-.st-closed { --st: #667085; --st-bg: var(--p-surface-2); }
+.st-new { --st: light-dark(#1570ef, #5b9cf0); --st-bg: light-dark(#eff8ff, #16233a); }
+.st-open { --st: light-dark(#0e9384, #2ed3b7); --st-bg: light-dark(#f0fdf9, #10302b); }
+.st-pending { --st: light-dark(var(--p-amber-text), #fdb022); --st-bg: light-dark(#fef0c7, #3a2b12); }
+.st-closed { --st: light-dark(#667085, #98a3b5); --st-bg: light-dark(var(--p-surface-2), #232c3c); }
 
 /* Widget «I miei ticket» */
 .tw-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .5rem; }
@@ -771,33 +771,9 @@ dialog.chat[open] { display: flex; }
 	.chat-msg { max-width: 88%; }
 }
 
-/* Tema scuro: segue Windows / il browser. Ultimo blocco del file, così vince sulle regole sopra a parità di specificità. */
+/* Icone delle app nella ricerca, al buio: colori scuri illeggibili sul fondo scuro → riquadro chiaro come nelle tile.
+   Tema scelto (scuro) e tema automatico al buio. */
+:root[data-tema=scuro] .search-option .search-app-icon { background: var(--p-icon-box); border-radius: 6px; }
 @media (prefers-color-scheme: dark) {
-	body.plancia {
-		--p-blue-1: #a9c9ff; --p-blue-2: #7ab0f5; --p-blue-3: #5b9cf0;
-		--p-blue-solid: #2563c9; --p-blue-solid-2: #1b4f9f; --p-ring: #5b9cf0;
-		--p-focus: var(--p-ring); --p-focus-soft: var(--p-ring); --p-focus-glow: var(--p-ring);
-		--p-band-1: #0a2350; --p-band-2: #0f3a78; --p-band-3: #16509a; --p-on-fill: #fff;
-		--p-band-cta-bg: #e6edf8; --p-band-cta-hover: #d4e0f2; --p-band-cta-text: #0f3a78; --p-band-cta-text-2: #0a2350;
-		--p-page: #0f1420; --p-text: #e8ecf3; --p-text-2: #c3cbd8; --p-text-3: #98a3b5; --p-text-4: #7a879b;
-		--p-surface: #171e2c; --p-surface-2: #1f2838; --p-badge-bg: #232c3c;
-		--p-line: #2a3446; --p-line-2: #3a4558; --p-field-line: #3a465b; --p-field-bg: #111827;
-		--p-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 0 0 1px #232c3c;
-		--p-shadow-c: #000; --p-shadow-deep: #000;
-		--p-hover-bg: #1c2b47; --p-active-bg: #1f3050; --p-blue-soft: #1c2b47; --p-badge-earned: #1c2b47; --p-blue-ring: #22355a; --p-blue-edge: #2a4270;
-		--p-urgent: #f97066; --p-urgent-bg: #3a1a1c; --p-maint: #fdb022; --p-maint-bg: #3a2b12; --p-news: #5b9cf0; --p-news-bg: #16233a;
-		--p-red-solid: #b42318; --p-red-solid-2: #d92d20; --p-red-text: #ff9b93; --p-red-soft: #a83a33; --p-red-glow: #ff5a4b;
-		--p-cta-bg: #fff; --p-cta-hover: #fee4e2;
-		--p-green: #2e7d32; --p-green-text: #6ce9a6; --p-green-hover: #6ce9a6;
-		--p-amber-text: #fdb022; --p-maint-text: #fec84b; --p-star: #f5a524; --p-hot: #ff8a4c;
-		--p-together-text: #cfe0f7; --p-milestone: #fff3c4; --p-milestone-line: #8a6d1f;
-		--tile-base: #1c2333; --p-icon-box: #fff;
-	}
-	::backdrop { --p-backdrop: rgba(0, 0, 0, .6); --p-urgent-backdrop: rgba(30, 4, 4, .8); }
-	/* icone delle app nella ricerca: colori scuri illeggibili sul fondo scuro → riquadro chiaro come nelle tile */
-	.search-option .search-app-icon { background: var(--p-icon-box); border-radius: 6px; }
-	.st-new { --st: #5b9cf0; --st-bg: #16233a; }
-	.st-open { --st: #2ed3b7; --st-bg: #10302b; }
-	.st-pending { --st: #fdb022; --st-bg: #3a2b12; }
-	.st-closed { --st: #98a3b5; --st-bg: #232c3c; }
+	:root:not([data-tema=chiaro]) .search-option .search-app-icon { background: var(--p-icon-box); border-radius: 6px; }
 }

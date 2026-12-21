@@ -1,51 +1,36 @@
 /* Base condivisa da plancia e pannello admin: token, reset, pillole dei livelli, icone app.
    Lo stile della plancia è in plancia.css, quello dell'admin in admin.css. */
 :root {
+	/* Colori: ogni token porta chiaro e scuro con light-dark(); sceglie color-scheme.
+	   Senza data-tema (admin) o con auto segue Windows / il browser; in plancia la scelta dell'utente. */
 	color-scheme: light dark;
-	--navy: #0f1d33; --navy-2: #1b2c49; --navy-line: #2c4166; --navy-text: #8fa3c0;
-	--ink: #14213d; --muted: #5b6b85; --soft: #6b7a92;
-	--bg: #eef1f5; --card: #fff; --line: #dde3ec; --line-strong: #b9c7dc;
-	--accent: #1c4f9b; --accent-bg: #e3eefc; --accent-solid: #1c4f9b;
-	--red: #9b1c1c; --red-bg: #fde8e8; --red-solid: #9b1c1c;
-	--amb: #8a5300; --amb-bg: #fff4dc; --warn-line: #b54708;
-	--blu: #1c4f9b; --blu-bg: #e3eefc;
+	--navy: light-dark(#0f1d33, #0a1322); --navy-2: light-dark(#1b2c49, #16233a); --navy-line: light-dark(#2c4166, #2a3a56); --navy-text: light-dark(#8fa3c0, #93a6c2);
+	--ink: light-dark(#14213d, #e6eaf2); --muted: light-dark(#5b6b85, #9eabbf); --soft: light-dark(#6b7a92, #8e9bb0);
+	--bg: light-dark(#eef1f5, #0f1420); --card: light-dark(#fff, #171e2c); --line: light-dark(#dde3ec, #2a3446); --line-strong: light-dark(#b9c7dc, #3d4a60);
+	--accent: light-dark(#1c4f9b, #8db8ff); --accent-bg: light-dark(#e3eefc, #1c2b47); --accent-solid: light-dark(#1c4f9b, #2f6bd0);
+	--red: light-dark(#9b1c1c, #ff9b93); --red-bg: light-dark(#fde8e8, #3a1a1c); --red-solid: light-dark(#9b1c1c, #b42318);
+	--amb: light-dark(#8a5300, #f5c26b); --amb-bg: light-dark(#fff4dc, #3a2b12); --warn-line: light-dark(#b54708, #f79009);
+	--blu: light-dark(#1c4f9b, #8db8ff); --blu-bg: light-dark(#e3eefc, #1c2b47);
 	/* testo su fondo colorato (icone, bottoni pieni, toast) */
-	--on-color: #fff; --icon-fallback: #475569;
+	--on-color: light-dark(#fff, #fff); --icon-fallback: light-dark(#475569, #64748b);
 	/* campi, tabelle e anteprime */
-	--field-bg: #fff; --field-line: #c7d3e6; --focus: #9fb9e3;
-	--surface-2: #f3f6fa; --th-bg: #f6f8fb; --tag-bg: #f1f4f8;
-	--md-line: #d0d7e2; --quote-text: #475569; --preview-line: #94a3b8;
-	--rail-text: #c9d6ea; --rail-mark: #5b84c4;
-	--shadow-lg: rgba(0, 0, 0, .3); --shadow-toast: rgba(0, 0, 0, .25);
+	--field-bg: light-dark(#fff, #111827); --field-line: light-dark(#c7d3e6, #3a465b); --focus: light-dark(#9fb9e3, #3f6fb8);
+	--surface-2: light-dark(#f3f6fa, #1e2738); --th-bg: light-dark(#f6f8fb, #1c2434); --tag-bg: light-dark(#f1f4f8, #232d3f);
+	--md-line: light-dark(#d0d7e2, #34405a); --quote-text: light-dark(#475569, #a9b4c6); --preview-line: light-dark(#94a3b8, #4b5870);
+	--rail-text: light-dark(#c9d6ea, #c9d6ea); --rail-mark: light-dark(#5b84c4, #6d95d6);
+	--shadow-lg: light-dark(rgba(0, 0, 0, .3), rgba(0, 0, 0, .6)); --shadow-toast: light-dark(rgba(0, 0, 0, .25), rgba(0, 0, 0, .5));
 	/* fondo chiaro sotto i loghi caricati (pensati per il bianco) */
-	--logo-bg: #fff;
+	--logo-bg: light-dark(#fff, #fff);
 }
-
-/* Tema scuro: segue Windows / il browser (prefers-color-scheme), nessun interruttore. */
-@media (prefers-color-scheme: dark) {
-	:root {
-		--navy: #0a1322; --navy-2: #16233a; --navy-line: #2a3a56; --navy-text: #93a6c2;
-		--ink: #e6eaf2; --muted: #9eabbf; --soft: #8e9bb0;
-		--bg: #0f1420; --card: #171e2c; --line: #2a3446; --line-strong: #3d4a60;
-		--accent: #8db8ff; --accent-bg: #1c2b47; --accent-solid: #2f6bd0;
-		--red: #ff9b93; --red-bg: #3a1a1c; --red-solid: #b42318;
-		--amb: #f5c26b; --amb-bg: #3a2b12; --warn-line: #f79009;
-		--blu: #8db8ff; --blu-bg: #1c2b47;
-		--on-color: #fff; --icon-fallback: #64748b;
-		--field-bg: #111827; --field-line: #3a465b; --focus: #3f6fb8;
-		--surface-2: #1e2738; --th-bg: #1c2434; --tag-bg: #232d3f;
-		--md-line: #34405a; --quote-text: #a9b4c6; --preview-line: #4b5870;
-		--rail-text: #c9d6ea; --rail-mark: #6d95d6;
-		--shadow-lg: rgba(0, 0, 0, .6); --shadow-toast: rgba(0, 0, 0, .5);
-		--logo-bg: #fff;
-	}
-}
+:root[data-tema=chiaro] { color-scheme: light; }
+:root[data-tema=scuro] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-/* <picture> dei loghi chiaro/scuro: l'<img> resta nel layout come prima, senza interlinea in più. */
-picture { display: contents; }
-picture > source { display: none; }
+/* Logo CruscottoPA chiaro/scuro (template logo_light_dark): si vede quello del tema effettivo. */
+.logo-dark { display: none; }
+:root[data-tema=scuro] .logo-light { display: none; }
+:root[data-tema=scuro] .logo-dark { display: inline; }
 body { margin: 0; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
 a { color: inherit; }
 h2 { font-size: .7rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 .6rem; font-weight: 600; }
@@ -58,9 +43,14 @@ h2 { font-size: .7rem; text-transform: uppercase; letter-spacing: .1em; color: v
 .app-icon { width: 34px; height: 34px; border-radius: 7px; flex-shrink: 0; display: grid; place-items: center; color: var(--on-color); font-weight: 700; font-size: .8rem; object-fit: cover; background: var(--icon-fallback); }
 img.app-icon { background: none; }
 /* Col tema scuro i loghi e le icone caricati (pensati per il bianco) stanno su un fondo chiaro. */
+:root[data-tema=scuro] img.app-icon:not([style*="background"]), :root[data-tema=scuro] .login-ente .ente-logo { background: var(--logo-bg); }
+:root[data-tema=scuro] .login-ente .ente-logo { padding: 2px 4px; border-radius: 4px; }
+/* Tema automatico al buio (admin, o plancia con auto): stesse regole non di colore. */
 @media (prefers-color-scheme: dark) {
-	img.app-icon:not([style*="background"]), .login-ente .ente-logo { background: var(--logo-bg); }
-	.login-ente .ente-logo { padding: 2px 4px; border-radius: 4px; }
+	:root:not([data-tema=chiaro]) .logo-light { display: none; }
+	:root:not([data-tema=chiaro]) .logo-dark { display: inline; }
+	:root:not([data-tema=chiaro]) img.app-icon:not([style*="background"]), :root:not([data-tema=chiaro]) .login-ente .ente-logo { background: var(--logo-bg); }
+	:root:not([data-tema=chiaro]) .login-ente .ente-logo { padding: 2px 4px; border-radius: 4px; }
 }
 .app-icon .material-icons { font-size: 20px; }
 
