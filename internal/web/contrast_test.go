@@ -110,6 +110,13 @@ func TestPlanciaElevation(t *testing.T) {
 	}
 }
 
+func TestPlanciaFieldLineOnPage(t *testing.T) {
+	// anche sullo sfondo pagina chiaro (#f4f6fa) la linea dei campi regge 3:1
+	if c := contrast(t, planciaTokens(t)["--p-field-line"][0], "#f4f6fa"); c < 3 {
+		t.Errorf("--p-field-line chiaro su pagina = %.2f:1", c)
+	}
+}
+
 func TestPlanciaContrast(t *testing.T) {
 	tok := planciaTokens(t)
 	for theme, idx := range map[string]int{"chiaro": 0, "scuro": 1} {
@@ -123,9 +130,7 @@ func TestPlanciaContrast(t *testing.T) {
 					t.Errorf("%s: %s su --p-elev-%d = %.2f:1, servono 4.5:1", theme, n, lvl, c)
 				}
 			}
-			// Eccezione nota: la linea dei campi in chiaro (#c5ccd6, 1.6:1) è anteriore al tema
-			// e cambiarla altera il chiaro, che deve restare identico al pixel; da decidere a parte.
-			if c := contrast(t, tok["--p-field-line"][idx], bg[idx]); c < 3 && theme == "scuro" {
+			if c := contrast(t, tok["--p-field-line"][idx], bg[idx]); c < 3 {
 				t.Errorf("%s: --p-field-line su --p-elev-%d = %.2f:1, servono 3:1", theme, lvl, c)
 			}
 		}
