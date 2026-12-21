@@ -87,7 +87,8 @@ test('readPnpm/applyPnpm: versione e hash in packageManager di web/editor', () =
   assert.deepEqual(readPnpm(root), { pinned: '12.10.1' });
   const buf = Buffer.from('pnpm-12.11.0');
   const integrity = `sha512-${createHash('sha512').update(buf).digest('base64')}`;
-  assert.deepEqual(applyPnpm(root, '12.11.0', integrity), ['web/editor/package.json']);
+  assert.deepEqual(applyPnpm(root, '12.11.0', integrityHex(integrity)), ['web/editor/package.json']);
+  assert.throws(() => applyPnpm(root, '12.11.0', 'zz'), /sha512hex/);
   const pm = JSON.parse(readFileSync(join(root, 'web/editor/package.json'), 'utf8')).packageManager;
   assert.equal(pm, `pnpm@12.11.0+sha512.${createHash('sha512').update(buf).digest('hex')}`);
 });

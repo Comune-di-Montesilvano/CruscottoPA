@@ -54,11 +54,25 @@ jobs:
         with:
           persist-credentials: false
 
+      # Lo script stampa solo righe chiave=valore gia' validate; qui filtrate di nuovo (forma
+      # fissa, niente caratteri di controllo) prima di $GITHUB_OUTPUT. pnpm in due passi: il
+      # controllo (rete) stampa versione e sha512, --apply riscrive il file dagli argomenti.
       - name: Scegli versione e aggiorna i file
         id: up
         env:
           TOOL: ${{ matrix.tool }}
-        run: node scripts/ci/toolchain-update.mjs --tool "$TOOL" --cooldown-days 30 --major-cooldown-days 60
+        run: |
+          set -euo pipefail
+          node scripts/ci/toolchain-update.mjs --tool "$TOOL" --cooldown-days 30 --major-cooldown-days 60 > "$RUNNER_TEMP/up.txt"
+          grep -E '^(pinned|target|published|automerge|files|sha512)=[A-Za-z0-9 ._:/+-]*$' "$RUNNER_TEMP/up.txt" > "$RUNNER_TEMP/out.txt" || true
+          cat "$RUNNER_TEMP/out.txt"
+          target=$(sed -n 's/^target=//p' "$RUNNER_TEMP/out.txt")
+          if [ "$TOOL" = pnpm ] && [ -n "$target" ]; then
+            sha512=$(sed -n 's/^sha512=//p' "$RUNNER_TEMP/out.txt")
+            node scripts/ci/toolchain-update.mjs --tool pnpm --apply --target "$target" --sha512 "$sha512" \
+              | grep -E '^files=[A-Za-z0-9 ._/-]*$' >> "$RUNNER_TEMP/out.txt"
+          fi
+          grep -v '^sha512=' "$RUNNER_TEMP/out.txt" >> "$GITHUB_OUTPUT" || true
 
       # Lockfile dell'editor rigenerato con il pnpm nuovo (hash verificato da install-pnpm.sh),
       # nel Node dello stage editor del Dockerfile (per digest). Utente del runner e prefisso npm

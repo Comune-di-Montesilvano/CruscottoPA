@@ -6,8 +6,9 @@
 //    verificato da web/editor/install-pnpm.sh). Solo versioni stabili pubblicate da almeno
 //    `cooldown` giorni (`major-cooldown` per una major nuova); tarball verificato contro
 //    dist.integrity del registry npm, mai un calo di fiducia (attestazione di provenienza persa
-//    = errore). Stessa major = auto-merge, major nuova = revisione manuale. Il lockfile
-//    (pnpm 12 vi registra packageManagerDependencies) lo rigenera il workflow.
+//    = errore). Stessa major = auto-merge, major nuova = revisione manuale. Due passi: il
+//    controllo stampa versione e sha512, `--apply --target X --sha512 <hex>` riscrive il file.
+//    Il lockfile (pnpm 12 vi registra packageManagerDependencies) lo rigenera il workflow.
 //
 //  --tool go: allineamento al Dockerfile (unica fonte, aggiornata da Dependabot docker) delle
 //    versioni ripetute dove Dependabot non arriva: `image: golang:X.Y-alpine` di
@@ -17,8 +18,9 @@
 //    resta la versione minima del linguaggio: non la tocca (alzarla è una scelta, non un pin).
 //
 // Uso: node scripts/ci/toolchain-update.mjs --tool pnpm|go [--cooldown-days 30] [--major-cooldown-days 60] [--root .]
+//      node scripts/ci/toolchain-update.mjs --tool pnpm --apply --target X.Y.Z --sha512 <hex> [--root .]
 import { createHash } from 'node:crypto';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -105,11 +107,12 @@ export function readPnpm(root) {
   return { pinned: m[1] };
 }
 
-export function applyPnpm(root, target, integrity) {
+/** Riscrive packageManager con versione e sha512 hex (già verificato contro dist.integrity). */
+export function applyPnpm(root, target, sha512hex) {
   const p = join(root, PNPM_MANIFEST);
   const text = readFileSync(p, 'utf8');
   if (!PM_RE.test(text)) throw new Error(`${PNPM_MANIFEST}: packageManager non trovato`);
-  writeFileSync(p, text.replace(PM_RE, `"packageManager": "pnpm@${safe('version', target)}+sha512.${integrityHex(integrity)}"`));
+  writeFileSync(p, text.replace(PM_RE, `"packageManager": "pnpm@${safe('version', target)}+sha512.${safe('sha512hex', sha512hex)}"`));
   return [PNPM_MANIFEST];
 }
 
@@ -162,26 +165,38 @@ export function alignMirrors(root, versions, mirrors = MIRRORS) {
   return touched;
 }
 
+// Uscita su stdout, solo righe `chiave=valore` già validate (il workflow le filtra di nuovo e
+// le accoda a $GITHUB_OUTPUT); i messaggi vanno su stderr. Lo script non scrive mai su file
+// dati arrivati dalla rete: il controllo (--tool pnpm) stampa versione e hash, la scrittura
+// (--tool pnpm --apply) li riceve come argomenti e li rivalida.
+const emit = (k, v) => console.log(`${k}=${v}`);
+const log = (m) => console.error(m);
+
 async function main() {
   const { values: a } = parseArgs({ options: {
     tool: { type: 'string' }, 'cooldown-days': { type: 'string', default: '30' },
     'major-cooldown-days': { type: 'string', default: '60' }, root: { type: 'string', default: '.' },
+    apply: { type: 'boolean', default: false }, target: { type: 'string' }, sha512: { type: 'string' },
   } });
   if (!['pnpm', 'go'].includes(a.tool)) throw new Error('--tool pnpm|go');
   const root = a.root;
-  const out = (k, v) => process.env.GITHUB_OUTPUT && appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`);
 
   if (a.tool === 'go') {
     const v = readDockerfile(root);
     const mods = checkGoDirectives(root, v.go);
-    console.log(`Dockerfile: golang ${v.go}, node ${v.node}; ${mods.map((m) => `${m.file} go ${m.go}`).join(', ')}`);
+    log(`Dockerfile: golang ${v.go}, node ${v.node}; ${mods.map((m) => `${m.file} go ${m.go}`).join(', ')}`);
     const touched = alignMirrors(root, v);
-    if (!touched.length) { console.log('go/node: copie allineate al Dockerfile'); return; }
-    console.log(`da allineare: ${touched.map((t) => `${t.file} (${t.from.join(' ')})`).join(', ')}`);
-    out('pinned', touched.map((t) => `${t.file}:${t.from.join('/')}`).join(' '));
-    out('target', `go${v.go}-node${v.node}`);
-    out('automerge', 'true');
-    out('files', touched.map((t) => t.file).join(' '));
+    if (!touched.length) { log('go/node: copie allineate al Dockerfile'); return; }
+    log(`da allineare: ${touched.map((t) => `${t.file} (${t.from.join(' ')})`).join(', ')}`);
+    emit('pinned', touched.map((t) => `${t.file}:${t.from.join('/')}`).join(' '));
+    emit('target', `go${v.go}-node${v.node}`);
+    emit('automerge', 'true');
+    emit('files', touched.map((t) => t.file).join(' '));
+    return;
+  }
+
+  if (a.apply) {
+    emit('files', applyPnpm(root, a.target, a.sha512).join(' '));
     return;
   }
 
@@ -191,7 +206,7 @@ async function main() {
     pinned: pin.pinned, versions: Object.keys(meta.versions ?? {}), time: meta.time ?? {},
     now: Date.now(), cooldownDays: Number(a['cooldown-days']), majorCooldownDays: Number(a['major-cooldown-days']),
   });
-  if (!pick) { console.log(`pnpm ${pin.pinned}: niente da aggiornare`); return; }
+  if (!pick) { log(`pnpm ${pin.pinned}: niente da aggiornare`); return; }
   const target = safe('version', pick.target);
   const published = safe('published', meta.time[target]);
   checkTrust(meta, pin.pinned, target);
@@ -199,11 +214,10 @@ async function main() {
   const url = tarballUrl('pnpm', target, dist.tarball);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`download ${url}: HTTP ${res.status}`);
-  verifyTarball(Buffer.from(await res.arrayBuffer()), dist.integrity);
-  const touched = applyPnpm(root, target, dist.integrity);
-  console.log(`pnpm ${pin.pinned} → ${target} (automerge=${pick.automerge}): ${touched.join(' ')}`);
-  out('pinned', pin.pinned); out('target', target); out('published', published);
-  out('automerge', String(pick.automerge === true)); out('files', touched.join(' '));
+  const sha512 = verifyTarball(Buffer.from(await res.arrayBuffer()), dist.integrity);
+  log(`pnpm ${pin.pinned} → ${target} (automerge=${pick.automerge})`);
+  emit('pinned', pin.pinned); emit('target', target); emit('published', published);
+  emit('automerge', String(pick.automerge === true)); emit('sha512', sha512);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
