@@ -4,6 +4,8 @@
 //   closeDialog(dlg, value?)   uscita animata, poi close(value)
 //   rubberBand(el)             elastico ai limiti dello scorrimento interno
 //   slide(el, "next"|"prev")   scorrimento nella direzione (carosello, calendario)
+//   armConfirm(btn, { question, warning?, onConfirm })  conferma a due clic
+//   toast(text, { kind: "error"|"info", sticky?, onClose? })  messaggi in pila
 // Transizioni tra le pagine: @view-transition in motion.css, direzione qui
 // (pageswap/pagereveal). Con riduci movimento niente movimento, funzioni intatte.
 (function () {
@@ -241,6 +243,211 @@
 	}
 	document.addEventListener("htmx:afterSettle", (e) => wireRubber(e.detail.elt || document));
 
+	// ── Conferma a due clic ──────────────────────────────
+	// Si chiama a ogni clic del bottone: il primo arma (bolla sopra il bottone,
+	// che resta com'è: gli altri non si spostano), il secondo conferma solo dopo
+	// --arm-delay (un doppio clic non conferma) ed entro --arm-timeout. Esc, clic
+	// altrove, perdita del focus o scadenza disarmano. Con riduci movimento
+	// pausa e scadenza restano (sono una sicurezza, non decorazione).
+	function cssMs(name, fallback) {
+		const v = getComputedStyle(root).getPropertyValue(name).trim();
+		const m = /^(\d*\.?\d+)(ms|s)$/.exec(v);
+		return m ? parseFloat(m[1]) * (m[2] === "s" ? 1000 : 1) : fallback;
+	}
+	let arm = null; // una sola conferma armata alla volta
+	let armSeq = 0;
+	function disarm() {
+		if (!arm) return;
+		const a = arm;
+		arm = null;
+		clearTimeout(a.timer);
+		window.removeEventListener("keydown", a.onKey, true);
+		document.removeEventListener("pointerdown", a.onDown, true);
+		window.removeEventListener("scroll", a.place, true);
+		window.removeEventListener("resize", a.place);
+		a.btn.removeEventListener("blur", a.onBlur);
+		a.btn.removeEventListener("pointerenter", a.onEnter);
+		a.btn.removeEventListener("pointerleave", a.onLeave);
+		a.btn.removeEventListener("focus", a.onFocus);
+		a.btn.classList.remove("cp-armed");
+		if (a.prevDescribed === null) a.btn.removeAttribute("aria-describedby"); else a.btn.setAttribute("aria-describedby", a.prevDescribed);
+		a.bubble.remove();
+	}
+	function armConfirm(btn, opts) {
+		if (!btn || !opts || typeof opts.onConfirm !== "function") return;
+		if (arm && arm.btn === btn) {
+			// Secondo clic: vale solo a pausa finita.
+			if (performance.now() - arm.at < arm.delay) return;
+			const go = opts.onConfirm;
+			disarm();
+			go();
+			return;
+		}
+		disarm();
+		const delay = cssMs("--arm-delay", 600);
+		const timeout = cssMs("--arm-timeout", 5000);
+		const bubble = document.createElement("div");
+		bubble.className = "cp-arm-bubble";
+		bubble.id = "cp-arm-" + (++armSeq);
+		bubble.setAttribute("role", "alert");
+		bubble.setAttribute("aria-live", "assertive");
+		bubble.style.setProperty("--arm-timeout", timeout + "ms");
+		const q = document.createElement("p");
+		q.className = "cp-arm-q";
+		q.textContent = opts.question || "";
+		bubble.append(q);
+		if (opts.warning) {
+			const w = document.createElement("p");
+			w.className = "cp-arm-w";
+			w.textContent = opts.warning;
+			bubble.append(w);
+		}
+		const hint = document.createElement("p");
+		hint.className = "cp-arm-hint";
+		hint.textContent = "Premi di nuovo per confermare. Esc annulla.";
+		bubble.append(hint);
+		const bar = document.createElement("span");
+		bar.className = "cp-arm-bar";
+		bar.setAttribute("aria-hidden", "true");
+		bubble.append(bar);
+		// Dentro la finestra modale aperta (il resto della pagina è inerte e sopra
+		// il top layer non si sta), altrimenti nel body (fuori dall'elastico: .cp-arm-bubble).
+		const dl = document.querySelectorAll("dialog[open]");
+		(dl.length ? dl[dl.length - 1] : document.body).append(bubble);
+
+		const a = {
+			btn, bubble, delay, at: performance.now(), timer: 0, due: 0, left: timeout,
+			held: false, prevDescribed: btn.getAttribute("aria-describedby"),
+		};
+		const ready = () => performance.now() - a.at >= delay;
+		const place = () => {
+			const m = 8, gap = 8;
+			const r = btn.getBoundingClientRect();
+			const w = bubble.offsetWidth, h = bubble.offsetHeight;
+			const vw = root.clientWidth, vh = root.clientHeight;
+			const left = Math.max(m, Math.min(r.left + r.width / 2 - w / 2, vw - w - m));
+			let top = r.top - gap - h;
+			if (top < m) top = Math.min(r.bottom + gap, vh - h - m);
+			bubble.style.left = Math.round(left) + "px";
+			bubble.style.top = Math.round(Math.max(m, top)) + "px";
+		};
+		a.place = place;
+		// La scadenza parte a pausa finita; con puntatore o tastiera sul bottone
+		// si ferma e riprende dal residuo (WCAG 2.2.1).
+		const run = () => {
+			clearTimeout(a.timer);
+			a.due = performance.now() + a.left;
+			a.timer = setTimeout(disarm, a.left);
+		};
+		const hold = (on) => {
+			if (!ready() || a.held === on) return;
+			a.held = on;
+			bubble.classList.toggle("is-paused", on);
+			if (on) { clearTimeout(a.timer); a.left = Math.max(0, a.due - performance.now()); } else run();
+		};
+		a.onEnter = () => { a.pointer = true; hold(true); };
+		a.onLeave = () => { a.pointer = false; hold(!!a.kbd); };
+		a.onFocus = () => { a.kbd = btn.matches(":focus-visible"); hold(a.kbd || !!a.pointer); };
+		a.onBlur = () => disarm();
+		a.onKey = (e) => {
+			if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); disarm(); return; }
+			// Invio tenuto: ogni ripetizione è un clic e confermerebbe dopo la pausa.
+			if (e.key === "Enter" && e.repeat && e.target === btn) e.preventDefault();
+		};
+		a.onDown = (e) => { if (!btn.contains(e.target)) disarm(); };
+		window.addEventListener("keydown", a.onKey, true);
+		document.addEventListener("pointerdown", a.onDown, true);
+		window.addEventListener("scroll", place, true);
+		window.addEventListener("resize", place);
+		btn.addEventListener("blur", a.onBlur);
+		btn.addEventListener("pointerenter", a.onEnter);
+		btn.addEventListener("pointerleave", a.onLeave);
+		btn.addEventListener("focus", a.onFocus);
+		btn.classList.add("cp-armed");
+		btn.setAttribute("aria-describedby", bubble.id);
+		arm = a;
+		place();
+		// Pausa anti doppio clic: poi la barra si svuota in --arm-timeout.
+		bubble.classList.add("is-arming");
+		a.timer = setTimeout(() => {
+			if (arm !== a) return;
+			bubble.classList.remove("is-arming");
+			bubble.classList.add("is-ready");
+			a.pointer = btn.matches(":hover");
+			a.kbd = btn.matches(":focus-visible");
+			run();
+			if (a.pointer || a.kbd) hold(true);
+		}, delay);
+	}
+
+	// ── Messaggi (toast) ─────────────────────────────────
+	// Pila in basso a destra, al massimo 4, nel top layer (popover manuale:
+	// sopra le finestre modali e fuori dall'elastico di pagina). Gli errori
+	// restano fino alla ×; le info spariscono dopo ~5 s.
+	const TOAST_MAX = 4;
+	const TOAST_INFO_MS = 5000;
+	let toastBox = null;
+	function toastStack() {
+		if (!toastBox) {
+			toastBox = document.createElement("div");
+			toastBox.className = "cp-toasts";
+			toastBox.setAttribute("popover", "manual");
+			document.body.append(toastBox);
+		}
+		return toastBox;
+	}
+	function toast(text, opts) {
+		const o = opts || {};
+		const kind = o.kind === "error" ? "error" : "info";
+		const box = toastStack();
+		const el = document.createElement("div");
+		el.className = "cp-toast cp-toast-" + kind;
+		if (kind === "error") el.setAttribute("role", "alert"); else el.setAttribute("role", "status");
+		const msg = document.createElement("p");
+		msg.className = "cp-toast-text";
+		msg.textContent = text;
+		const x = document.createElement("button");
+		x.type = "button";
+		x.className = "cp-toast-x";
+		x.setAttribute("aria-label", "Chiudi il messaggio");
+		x.textContent = "\u00d7";
+		el.append(msg, x);
+		let timer = 0, closed = false;
+		const remove = () => {
+			if (closed) return;
+			closed = true;
+			clearTimeout(timer);
+			const done = () => {
+				el.remove();
+				if (!box.children.length && box.matches(":popover-open")) box.hidePopover();
+				if (typeof o.onClose === "function") o.onClose();
+			};
+			if (reduced()) { done(); return; }
+			el.classList.add("is-leaving");
+			afterAnimation(el, 400, done);
+		};
+		x.addEventListener("click", remove);
+		while (box.children.length >= TOAST_MAX) {
+			const old = box.firstElementChild;
+			old.querySelector(".cp-toast-x").click();
+			if (box.firstElementChild === old) old.remove(); // in uscita: via subito
+		}
+		// Con una finestra modale aperta il resto della pagina è inerte: la pila
+		// va dentro la finestra (resta nel top layer, la × funziona). Senza, nel body.
+		const dlgs = document.querySelectorAll("dialog[open]");
+		const host = dlgs.length ? dlgs[dlgs.length - 1] : document.body;
+		if (box.parentElement !== host || (host !== document.body && box.matches(":popover-open"))) {
+			// Già visti: non ripetono l'entrata quando la pila si ripresenta.
+			box.querySelectorAll(".cp-toast").forEach((t) => t.classList.add("seen"));
+			if (box.matches(":popover-open")) box.hidePopover();
+			host.append(box);
+		}
+		box.append(el);
+		if (!box.matches(":popover-open")) box.showPopover();
+		if (kind === "info" && !o.sticky) timer = setTimeout(remove, TOAST_INFO_MS);
+		return { close: remove };
+	}
+
 	// ── Scorrimento nella direzione ──────────────────────
 	function slide(el, dir) {
 		if (!el) return;
@@ -282,7 +489,7 @@
 	});
 	window.addEventListener("pageshow", (e) => { if (e.persisted) delete root.dataset.dir; });
 
-	window.CPMotion = { openDialog, closeDialog, rubberBand, slide };
+	window.CPMotion = { openDialog, closeDialog, rubberBand, slide, armConfirm, toast };
 
 	const wireAll = () => { wireRubber(document); rubberBand(document.body, { page: true }); };
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wireAll);

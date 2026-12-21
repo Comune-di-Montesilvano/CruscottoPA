@@ -55,9 +55,12 @@
 		if (failed) return;
 		failed = true;
 		say("Non è stato possibile salvare. Ricarico la pagina.");
-		window.alert("Non è stato possibile salvare la modifica. La pagina si ricarica con l'ultimo ordine salvato.");
 		store((s) => s.setItem(KEY, "1"));
-		location.reload();
+		// Non blocca: la pagina si ricarica dopo ~3 s o alla chiusura del messaggio.
+		let reloaded = false;
+		const reload = () => { if (!reloaded) { reloaded = true; location.reload(); } };
+		CPMotion.toast("Non è stato possibile salvare la modifica. La pagina si ricarica con l'ultimo ordine salvato.", { kind: "error", onClose: reload });
+		setTimeout(reload, 3000);
 	}
 
 	function pinnedIds() {
@@ -186,11 +189,13 @@
 		if (e.target.closest("[data-personalizza-toggle]")) {
 			if (editing()) exit(); else enter();
 		} else if (e.target.closest("[data-personalizza-reset]")) {
-			if (!window.confirm("Togliere i preferiti fissati e tornare all'ordine iniziale degli applicativi?")) return;
-			post("/ordine/ripristina", []).then(() => {
-				if (failed) return;
-				store((s) => s.setItem(KEY, "1"));
-				location.reload();
+			CPMotion.armConfirm(e.target.closest("[data-personalizza-reset]"), {
+				question: "Togliere i preferiti fissati e tornare all'ordine iniziale degli applicativi?",
+				onConfirm: () => post("/ordine/ripristina", []).then(() => {
+					if (failed) return;
+					store((s) => s.setItem(KEY, "1"));
+					location.reload();
+				}),
 			});
 		}
 	});

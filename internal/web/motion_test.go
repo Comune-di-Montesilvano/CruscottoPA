@@ -179,7 +179,7 @@ func TestMotionJS(t *testing.T) {
 	if !strings.Contains(js, "rubberBand(document.body, { page: true })") || !strings.Contains(js, "pageBlocked") {
 		t.Error("motion.js: manca l'elastico della pagina intera")
 	}
-	if !strings.Contains(css, "body.rb-page-active > :not(dialog, script, [popover])") || !strings.Contains(css, "overscroll-behavior-y: none") {
+	if !strings.Contains(css, "body.rb-page-active > :not(dialog, script, [popover]") || !strings.Contains(css, "overscroll-behavior-y: none") {
 		t.Error("motion.css: elastico della pagina (senza dialog/popover) e rimbalzo nativo spento")
 	}
 	// Timer di chiusura annullato alla riapertura.
@@ -193,5 +193,63 @@ func TestMotionJS(t *testing.T) {
 	cal := regexp.MustCompile(`hx-get="/partials/calendario\?mese=[^"]*"[^>]*hx-swap="outerHTML transition:true"`)
 	if n := len(cal.FindAllString(read("templates/partials_dashboard.html"), -1)); n != 2 {
 		t.Errorf("partials_dashboard: %d bottoni del mese con transition:true, ne servono 2", n)
+	}
+}
+
+func TestNoNativeDialogsInPlancia(t *testing.T) {
+	read := func(p string) string {
+		t.Helper()
+		b, err := os.ReadFile("../../web/static/" + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	native := regexp.MustCompile(`(^|[^\w.])(window\.)?(confirm|alert)\(`)
+	for _, f := range []string{"dashboard.js", "notifiche.js", "ticket.js", "chat.js", "personalizza.js", "tema.js", "motion.js"} {
+		for _, line := range strings.Split(read("js/"+f), "\n") {
+			if c := strings.Index(line, "//"); c >= 0 {
+				line = line[:c]
+			}
+			if native.MatchString(line) {
+				t.Errorf("%s: popup nativo del browser: %s", f, strings.TrimSpace(line))
+			}
+		}
+	}
+
+	chat := read("js/chat.js")
+	if !strings.Contains(chat, "CPMotion.armConfirm(") || !strings.Contains(chat, "Non riceverai più i suoi messaggi e non lo saprà.") {
+		t.Error("chat.js: il blocco passa da CPMotion.armConfirm con l'avvertimento")
+	}
+	pers := read("js/personalizza.js")
+	if !strings.Contains(pers, "CPMotion.armConfirm(") || !strings.Contains(pers, "Togliere i preferiti fissati e tornare all'ordine iniziale degli applicativi?") {
+		t.Error("personalizza.js: Ripristina passa da CPMotion.armConfirm")
+	}
+	if !regexp.MustCompile(`CPMotion\.toast\(\s*"Non è stato possibile salvare la modifica\. La pagina si ricarica con l'ultimo ordine salvato\.",\s*\{\s*kind:\s*"error"`).MatchString(pers) {
+		t.Error("personalizza.js: l'errore di salvataggio è un toast kind error")
+	}
+
+	js := read("js/motion.js")
+	for _, want := range []string{"armConfirm", "toast", "--arm-delay", "--arm-timeout", `"Escape"`, `role", "alert"`, `role", "status"`, "aria-live"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("motion.js: manca %s", want)
+		}
+	}
+	// Il secondo clic vale solo dopo --arm-delay: confronto di tempo.
+	if !strings.Contains(js, "performance.now()") {
+		t.Error("motion.js: il secondo clic va confrontato con performance.now()")
+	}
+	if !regexp.MustCompile(`CPMotion\s*=\s*\{[^}]*armConfirm[^}]*toast`).MatchString(js) {
+		t.Error("motion.js: CPMotion espone armConfirm e toast")
+	}
+	css := read("css/motion.css")
+	for _, want := range []string{".cp-arm-bubble", ".cp-toasts", "mo-arm-drain", "var(--arm-timeout)"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("motion.css: manca %s", want)
+		}
+	}
+	// La pila dei toast e popover manuale (top layer, fuori dall elastico di pagina).
+	if !strings.Contains(js, `"manual"`) {
+		t.Error("motion.js: bolla e toast sono popover manuali (top layer, fuori dall'elastico)")
 	}
 }

@@ -439,16 +439,24 @@
 		if (d.ok) renderThread(d, true);
 	});
 
-	if (blockBtn) blockBtn.addEventListener("click", async () => {
+	async function setBlocked(on) {
 		if (!current) return;
-		const on = !current.bloccato;
-		if (on && !confirm("Bloccare " + current.nome + "? Non riceverai più i suoi messaggi e non lo saprà.")) return;
 		const d = await api("POST", "/chat/blocchi", { utente: current.con, blocca: on ? "1" : "0" });
 		if (!d.ok) { say(errText(d.errore)); return; }
 		current.bloccato = on;
 		blockBtn.textContent = on ? "Sblocca" : "Blocca";
 		blockedNote.hidden = !on;
 		say(on ? "Collega bloccato." : "Collega sbloccato.");
+	}
+	// Bloccare chiede conferma a due clic (con pausa: un doppio clic non blocca).
+	if (blockBtn) blockBtn.addEventListener("click", () => {
+		if (!current) return;
+		if (current.bloccato) { setBlocked(false); return; }
+		CPMotion.armConfirm(blockBtn, {
+			question: "Bloccare " + current.nome + "?",
+			warning: "Non riceverai più i suoi messaggi e non lo saprà.",
+			onConfirm: () => setBlocked(true),
+		});
 	});
 
 	$("[data-chat-back]").addEventListener("click", () => show("list"));
