@@ -148,3 +148,30 @@ func TestPlanciaText4Contrast(t *testing.T) {
 		}
 	}
 }
+
+// Selettore del tema sulla banda: icone non attive (bianco) sulla pillola (--p-band-1 al 35% sopra la
+// banda, caso peggiore = parte più chiara --p-band-3) e icona attiva sul pomello: componenti, 3:1.
+func TestThemeSwitchContrast(t *testing.T) {
+	mix := func(fg, bg string, p float64) string {
+		ch := func(h string, i int) float64 {
+			n, _ := strconv.ParseUint(strings.TrimPrefix(h, "#")[i*2:i*2+2], 16, 8)
+			return float64(n)
+		}
+		out := "#"
+		for i := 0; i < 3; i++ {
+			h := "0" + strconv.FormatUint(uint64(math.Round(ch(fg, i)*p+ch(bg, i)*(1-p))), 16)
+			out += h[len(h)-2:]
+		}
+		return out
+	}
+	tok := planciaTokens(t)
+	for theme, idx := range map[string]int{"chiaro": 0, "scuro": 1} {
+		pill := mix(tok["--p-band-1"][idx], tok["--p-band-3"][idx], 0.35)
+		if c := contrast(t, tok["--p-on-fill"][idx], pill); c < 3 {
+			t.Errorf("%s: icona non attiva su pillola = %.2f:1", theme, c)
+		}
+		if c := contrast(t, tok["--p-band-cta-text-2"][idx], tok["--p-band-cta-bg"][idx]); c < 3 {
+			t.Errorf("%s: icona attiva su pomello = %.2f:1", theme, c)
+		}
+	}
+}

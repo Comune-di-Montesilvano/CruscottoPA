@@ -104,7 +104,7 @@
 			// clip-path: il tema nuovo si allarga come una macchia dal centro dell'icona
 			root.animate(
 				{ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + raggio(x, y) + 'px at ' + x + 'px ' + y + 'px)'] },
-				{ duration: 500, easing: 'cubic-bezier(.2,.7,.3,1)', pseudoElement: '::view-transition-new(root)' }
+				{ duration: 550, easing: 'cubic-bezier(.2,.7,.3,1)', pseudoElement: '::view-transition-new(root)' }
 			);
 		}, function () { /* transizione saltata: il tema è già applicato */ });
 		vt.finished.then(fine, fine);

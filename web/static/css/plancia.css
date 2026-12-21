@@ -782,7 +782,7 @@ dialog.chat[open] { display: flex; }
 
 /* Selettore del tema (Automatico/Chiaro/Scuro) sulla banda blu: pillola con tre icone, la scelta
    attiva è un pomello bianco che scivola con la molla. Posizione del pomello = indice del bottone attivo. */
-.tema-switch { position: relative; isolation: isolate; display: inline-flex; align-items: center; flex-shrink: 0; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--p-on-fill) 16%, transparent); border: 1px solid color-mix(in srgb, var(--p-on-fill) 28%, transparent); }
+.tema-switch { position: relative; isolation: isolate; display: inline-flex; align-items: center; flex-shrink: 0; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--p-band-1) 35%, transparent); border: 1px solid color-mix(in srgb, var(--p-on-fill) 28%, transparent); }
 .hero-bar .tema-switch { margin-left: .75rem; }
 .thero-bar .tema-switch { margin-left: auto; }
 .tema-switch-thumb { position: absolute; top: 2px; left: 2px; width: 32px; height: 32px; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--p-band-cta-bg); box-shadow: 0 1px 3px color-mix(in srgb, var(--p-band-1) 40%, transparent); transform: translateX(0); transition: transform var(--motion-enter) var(--ease-spring); }

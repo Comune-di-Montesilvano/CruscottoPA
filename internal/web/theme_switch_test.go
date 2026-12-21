@@ -53,7 +53,7 @@ func TestThemeJS(t *testing.T) {
 	js := string(b)
 	for _, want := range []string{
 		"cruscotto_tema=", "SameSite=Lax", "max-age=31536000", "startViewTransition", "prefers-reduced-motion",
-		"clip-path", "circle(", "ArrowLeft", "ArrowRight", "Home", "End", "tema-in-cambio", "theme-color",
+		"clip-path", "circle(", "duration: 550", "ArrowLeft", "ArrowRight", "Home", "End", "tema-in-cambio", "theme-color",
 	} {
 		if !strings.Contains(strings.ToLower(js), strings.ToLower(want)) {
 			t.Errorf("tema.js: manca %q", want)
