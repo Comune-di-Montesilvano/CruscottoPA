@@ -26,6 +26,18 @@
 		lastPointer = { x: e.clientX, y: e.clientY, at: Date.now() };
 	}, true);
 
+	// ── Input in uso, per l'overscroll di motion.css ─────
+	// html.cp-touch = dito o penna: overscroll nativo della pagina (trascina giù
+	// per ricaricare, rimbalzo iOS) e contenitori interni che non passano il
+	// tiro alla pagina. Senza: rotella o trackpad, elastico di pagina. Si sceglie
+	// per input, non per media query: anche i portatili touch. Ascolti passivi;
+	// toggle/remove sullo stato già presente non toccano il DOM.
+	if (window.matchMedia("(pointer: coarse)").matches) root.classList.add("cp-touch");
+	document.addEventListener("pointerdown", (e) => {
+		root.classList.toggle("cp-touch", e.pointerType !== "mouse");
+	}, { capture: true, passive: true });
+	window.addEventListener("wheel", () => root.classList.remove("cp-touch"), { capture: true, passive: true });
+
 	function centerOf(el) {
 		const r = el.getBoundingClientRect();
 		return { x: r.left + r.width / 2, y: r.top + r.height / 2 };

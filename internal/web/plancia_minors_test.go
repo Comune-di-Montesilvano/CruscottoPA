@@ -62,8 +62,31 @@ func TestPageRubberBandWheelOnly(t *testing.T) {
 	if regexp.MustCompile(`(?m)^html, body \{ overscroll-behavior-y: none; \}`).MatchString(css) {
 		t.Error("motion.css: overscroll-behavior-y: none per tutti spegne il trascina-per-ricaricare al touch")
 	}
-	if !regexp.MustCompile(`@media \(pointer: fine\) \{\s*html, body \{ overscroll-behavior-y: none; \}\s*\}`).MatchString(css) {
-		t.Error("motion.css: overscroll-behavior-y: none solo sotto @media (pointer: fine)")
+	// Scelta per input, non per media query: anche i portatili touch (puntatore
+	// principale fine) hanno il nativo al dito e l'elastico alla rotella.
+	if strings.Contains(css, "@media (pointer: fine)") {
+		t.Error("motion.css: overscroll scelto per input (html.cp-touch), non con @media (pointer: fine)")
+	}
+	if !strings.Contains(css, "html:not(.cp-touch), html:not(.cp-touch) body { overscroll-behavior-y: none; }") {
+		t.Error("motion.css: overscroll-behavior-y: none solo senza html.cp-touch")
+	}
+	// Al dito i contenitori interni non passano il tiro alla pagina (niente
+	// ricarica da dentro la chat); alla rotella sì (pageCanScroll).
+	if !strings.Contains(css, "html.cp-touch :is(.chat-msgs-wrap, .search-results, [data-elastico]) { overscroll-behavior-y: contain; }") {
+		t.Error("motion.css: contenitori interni con overscroll-behavior-y: contain solo al touch")
+	}
+	for _, want := range []string{
+		`root.classList.toggle("cp-touch", e.pointerType !== "mouse")`,
+		`matchMedia("(pointer: coarse)").matches) root.classList.add("cp-touch")`,
+		`window.addEventListener("wheel", () => root.classList.remove("cp-touch"), { capture: true, passive: true })`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("motion.js: manca %s", want)
+		}
+	}
+	// Selettore CSS e JS degli elastici interni allineati.
+	if !strings.Contains(js, `const RUBBER = ".chat-msgs-wrap, .search-results, [data-elastico]";`) {
+		t.Error("motion.js: RUBBER non allineato al selettore di motion.css")
 	}
 }
 

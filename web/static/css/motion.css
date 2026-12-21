@@ -88,15 +88,17 @@ dialog.is-leaving::backdrop { animation: mo-fade var(--motion-base) var(--ease-o
 .rb-active > *, .rb-release > * { transform: translateY(var(--rb, 0px)); }
 .rb-release > * { transition: transform 480ms var(--ease-spring); }
 /* Pagina intera (body), solo rotella e trackpad: si spostano i figli di body,
-   mai dialog e popover (top layer) né script. Con un puntatore fine il
-   rimbalzo nativo si spegne, altrimenti i due si sommano (come nel
-   backoffice); al touch resta il nativo (trascina giù per ricaricare,
-   rimbalzo di iOS). */
+   mai dialog e popover (top layer) né script. Si sceglie per input
+   (html.cp-touch da motion.js, anche sui portatili touch): con rotella o
+   trackpad il rimbalzo nativo si spegne, altrimenti i due si sommano (come
+   nel backoffice); al dito resta il nativo (trascina giù per ricaricare,
+   rimbalzo di iOS) e i contenitori interni con elastico non passano il tiro
+   alla pagina (niente ricarica da dentro la chat). Alla rotella il passaggio
+   alla pagina resta (pageCanScroll in motion.js). */
 body.rb-page-active > :not(dialog, script, [popover], .cp-arm-bubble), body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transform: translateY(var(--rb, 0px)); }
 body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transition: transform 480ms var(--ease-spring); }
-@media (pointer: fine) {
-	html, body { overscroll-behavior-y: none; }
-}
+html:not(.cp-touch), html:not(.cp-touch) body { overscroll-behavior-y: none; }
+html.cp-touch :is(.chat-msgs-wrap, .search-results, [data-elastico]) { overscroll-behavior-y: contain; }
 
 /* ── Transizioni tra le pagine della plancia ───────── */
 /* Solo qui (motion.css è della plancia): l'admin non le ha. La testata resta
