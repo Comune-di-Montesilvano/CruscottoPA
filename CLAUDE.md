@@ -58,9 +58,12 @@ Subito dopo il push `gh pr checks` può rispondere «no checks reported»: ripro
 
 ## CI/CD
 
-- `test.yml` (push/PR su `main`): build → vet → `go test -race` → Trivy fs **bloccante** (CRITICAL/HIGH). Il job si chiama `test`: è il required status check della branch protection — non rinominarlo.
+- `test.yml` (PR e `merge_group` su `main`): build → vet → `go test -race` → build dell'editor. Go = `FROM golang:X.Y` del Dockerfile (ultima patch, `check-latest`), non `go.mod` (che resta la versione minima del linguaggio): bumpare Go = cambiare il Dockerfile. Il job si chiama `test`: è il required status check della branch protection — non rinominarlo.
+- `security.yml` "Sicurezza" (PR, `merge_group`, push su `main`, ogni giorno alle 05:00 UTC): `dependency-review` (solo PR, HIGH+), `govulncheck` (versione fissa nel modulo `tools/`: `cd tools && go tool govulncheck -C .. ./...`), `trivy-fs` (vuln + secret + misconfig, **bloccante**), `trivy-image` (build senza push + Trivy bloccante; saltato sulle PR, gira in coda/main/giornaliero). Nomi dei job stabili: diventeranno required check.
 - `release.yml` (tag `*` o manuale): build+push GHCR (`:<tag>` + `:latest`), Trivy image report-only → tab Security.
-- Dependabot settimanale (gomod, docker, github-actions) con cooldown. Action pinnate per SHA.
+- Dependabot giornaliero alle 01:00 (gomod `/` e `/tools` con le indirette, docker, github-actions, npm `/web/editor`), cooldown 30 giorni (major 60), gruppi `*-minor-patch` + `tiptap` (tutta la famiglia, major comprese), prefisso `chore`. `dependabot-automerge.yml`: minor/patch in auto-merge (token App `comune-montesilvano-bot`, secret `BOT_CLIENT_ID`/`BOT_PRIVATE_KEY` sia Actions sia Dependabot); major e cambio di tag di `golang`/`alpine`/`node` restano manuali. `requeue-green-prs.yml`: PR in auto-merge verdi e CLEAN ma fuori coda → disattiva e riattiva l'auto-merge (dopo `Test`/`Sicurezza` e ogni ora).
+- Action pinnate per SHA (stesse versioni di ComunicaPA dove coincidono), `persist-credentials: false`, `harden-runner` in audit.
+- Trivy (`TRIVY_VERSION` + `TRIVY_SHA256`) è fissato in 3 punti: i due job Trivy di `security.yml` e `release.yml`.
 - `.trivyignore`: solo falsi positivi verificati.
 - `main` protetto (check `test` obbligatorio e strict, niente force push né delete): lavorare su branch e aprire PR. Spec e piani in `docs/superpowers/{specs,plans}/`.
 

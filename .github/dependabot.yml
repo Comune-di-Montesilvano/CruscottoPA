@@ -1,34 +1,93 @@
 version: 2
+# Allineato a ComunicaPA. Ogni ecosistema: minor+patch raggruppate in una sola PR, mergiata
+# in automatico (dependabot-automerge.yml); le major restano PR singole, aperte come
+# promemoria per l'upgrade manuale (così anche il cambio di tag di golang/alpine/node).
+# Controllo giornaliero con cooldown di 30 giorni (major dopo 60): una versione appena
+# pubblicata, anche compromessa e ritirata dopo qualche giorno, non entra in automatico.
+# semver-major-days solo per gomod/npm: docker e github-actions non lo supportano (le loro
+# major restano comunque manuali). Il cooldown non si applica ai Dependabot security updates
+# (attivi sul repo): le correzioni di advisory arrivano subito.
 updates:
+  # Modulo principale + modulo tools/ (govulncheck della CI). Anche le dipendenze indirette:
+  # in Go le transitive stanno in go.mod/go.sum e si aggiornano solo da qui.
   - package-ecosystem: gomod
-    directory: "/"
+    directories:
+      - "/"
+      - "/tools"
     schedule:
-      interval: weekly
+      interval: daily
+      time: "01:00"
+      timezone: Europe/Rome
     cooldown:
-      default-days: 7
-      semver-major-days: 14
+      default-days: 30
+      semver-major-days: 60
+    allow:
+      - dependency-type: all
+    open-pull-requests-limit: 10
+    groups:
+      gomod-minor-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope
 
+  # Dockerfile (node, golang, alpine).
   - package-ecosystem: docker
     directory: "/"
     schedule:
-      interval: weekly
+      interval: daily
+      time: "01:00"
+      timezone: Europe/Rome
     cooldown:
-      default-days: 7
+      default-days: 30
+    groups:
+      docker-minor-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope
 
+  # Workflow GitHub Actions (.github/workflows/*.yml)
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: daily
+      time: "01:00"
+      timezone: Europe/Rome
     cooldown:
-      default-days: 7
+      default-days: 30
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope
 
+  # Editor dell'admin (bundle esbuild). La famiglia tiptap va aggiornata insieme, major
+  # comprese: gruppo dedicato senza update-types, valutato prima di npm-minor-patch.
   - package-ecosystem: npm
     directory: "/web/editor"
     schedule:
-      interval: weekly
+      interval: daily
+      time: "01:00"
+      timezone: Europe/Rome
     cooldown:
-      default-days: 7
-      semver-major-days: 14
+      default-days: 30
+      semver-major-days: 60
+    open-pull-requests-limit: 10
     groups:
       tiptap:
         patterns: ["@tiptap/*"]
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope

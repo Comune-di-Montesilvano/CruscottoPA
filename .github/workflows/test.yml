@@ -1,12 +1,12 @@
 name: Test
 
+# Sulle PR e nella merge queue di main (i check girano sulla PR già unita a main
+# prima del merge). Niente push su main: il commit è già stato provato in coda.
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
+  merge_group:
 
 # Il job legge solo il codice: GITHUB_TOKEN in sola lettura (principio del minimo privilegio).
 permissions:
@@ -17,17 +17,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Il job si chiama `test`: è il required status check di main, non rinominarlo.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Go della CI = Go che compila l'immagine (FROM golang:X.Y del Dockerfile, ultima
+      # patch). go.mod resta la versione minima del linguaggio, non quella di build.
+      - name: Versione Go dal Dockerfile
+        id: go
+        run: |
+          v=$(sed -nE 's/^FROM golang:([0-9]+\.[0-9]+)-.*/\1/p' Dockerfile | head -n1)
+          [ -n "$v" ] || { echo "::error::FROM golang:<X.Y> non trovato nel Dockerfile"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ steps.go.outputs.version }}
+          check-latest: true
 
       - name: Build
         run: go build ./...
@@ -46,32 +65,3 @@ jobs:
       # Dockerfile): una PR di Dependabot npm che lo rompe diventa rossa qui.
       - name: Build editor
         run: docker build --target editor .
-
-      # Scan bloccante su dipendenze go.mod/go.sum — coglie CVE note prima
-      # ancora di arrivare al build immagine (che scansiona di nuovo,
-      # report-only, in release.yml).
-      # Trivy si installa da qui: lo install.sh usato da setup-trivy scarica da
-      # get.trivy.dev, che dal 2026-11-03 non risolve più (NXDOMAIN). Binario
-      # dalle release GitHub con SHA256 fissato: per aggiornarlo cambiare
-      # versione e hash (dal file trivy_<ver>_checksums.txt della release).
-      - name: Install Trivy
-        env:
-          TRIVY_VERSION: 0.76.1
-          TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
-        run: |
-          curl -fsSL -o /tmp/trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Trivy scan filesystem dependencies
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          skip-setup-trivy: true
-          scan-type: fs
-          scan-ref: .
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "1"
-          trivyignores: ${{ github.workspace }}/.trivyignore
