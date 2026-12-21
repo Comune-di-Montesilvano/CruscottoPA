@@ -252,10 +252,18 @@
 		d.ph.replaceWith(d.el);
 		d.el.classList.remove("dragging");
 		restoreStyle(d);
+		settle(d.el);
 		// Rilasciato al suo posto: niente salvataggio (l'ordine admin resta,
 		// un automatico non diventa fissato).
 		if (items(d.box).indexOf(d.el) === d.from) return;
 		save(d.box, d.el);
+	}
+	// Rilasciata: la tile si assesta a molla (classe tolta a fine animazione).
+	function settle(el) {
+		el.classList.add("settle");
+		const done = () => el.classList.remove("settle");
+		el.addEventListener("animationend", done, { once: true });
+		setTimeout(done, 400);
 	}
 	function cancel() {
 		if (!drag) return;

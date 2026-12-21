@@ -55,7 +55,7 @@ body.plancia {
 .hero-chip .material-icons { font-size: 15px; opacity: .85; }
 /* Notifiche non attive: avviso rosso al centro della testata, pulsa piano
    finché non si attivano. Solo dissolvenza e alone (nessun movimento): resta
-   attivo anche con «effetti di animazione» spenti (prefers-reduced-motion). */
+   attivo anche con «effetti di animazione» spenti (eccezione in motion.css). */
 .hero-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
 .notify-off { display: inline-flex; align-items: center; gap: .8rem; padding: .55rem .6rem .55rem .6rem; border: 1px solid color-mix(in srgb, var(--p-on-fill) 28%, transparent); border-radius: 16px; background: linear-gradient(135deg, var(--p-red-solid-2), var(--p-red-solid)); color: var(--p-on-fill); font: inherit; text-align: left; cursor: pointer; box-shadow: 0 10px 28px color-mix(in srgb, var(--p-red-solid) 45%, transparent); animation: notify-pulse 2.4s ease-in-out infinite; }
 .notify-off[hidden] { display: none; }
@@ -139,10 +139,6 @@ body.plancia {
 .news-read[disabled], .urgent-foot button[data-read][disabled] { cursor: default; background-image: linear-gradient(90deg, color-mix(in srgb, var(--p-on-fill) 28%, transparent) 0 0); background-repeat: no-repeat; background-size: 0 100%; opacity: .75; }
 .news-read.waiting, .urgent-foot button[data-read].waiting { animation: read-fill 6s linear forwards; }
 @keyframes read-fill { to { background-size: 100% 100%; } }
-@media (prefers-reduced-motion: reduce) {
-	.news-read.waiting, .urgent-foot button[data-read].waiting { animation: none; }
-	.news-read.waiting::after, .urgent-foot button[data-read].waiting::after { content: " (fra poco)"; }
-}
 .news-read-done { display: inline-flex; align-items: center; gap: .2rem; margin: .6rem 0 0 .5rem; font-size: .85rem; font-weight: 600; color: var(--p-green-text); }
 .news-read-done .material-icons { font-size: 18px; }
 .news-readers { margin: .5rem 0 0; font-size: .78rem; color: var(--p-text-3); }
@@ -189,10 +185,6 @@ body.personalizza .category.dragging { pointer-events: none; background: var(--p
 .drag-placeholder { border: 2px dashed color-mix(in srgb, var(--p-ring) 45%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--p-ring) 5%, transparent); }
 .drag-placeholder.is-category { margin-bottom: 1.3rem; border-radius: 12px; }
 @keyframes pers-wiggle { from { transform: rotate(-.4deg); } to { transform: rotate(.4deg); } }
-/* Con «effetti di animazione» spenti nel sistema: solo il bordo, niente tremolio. */
-@media (prefers-reduced-motion: reduce) {
-	body.personalizza .tile { animation: none; }
-}
 
 /* I tuoi ultimi 30 giorni: numeri di chi guarda e spille (prese colorate, da prendere grigie). */
 .widget-mese .month-big { margin: 0 0 .35rem; color: var(--p-text-2); font-size: .9rem; }
@@ -246,10 +238,8 @@ body.plancia:has(.tile.open, .news-expand[open])::before { opacity: 1; visibilit
    così la pagina sotto non salta a ogni rotazione. */
 .carousel.js-on .carousel-track { display: grid; }
 .carousel.js-on .news { grid-area: 1 / 1; visibility: hidden; margin-bottom: 0; }
-.carousel.js-on .news.active { visibility: visible; animation: news-in .35s ease; }
+.carousel.js-on .news.active { visibility: visible; }
 .carousel.js-on .carousel-controls { margin-top: .6rem; }
-@keyframes news-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .carousel.js-on .news.active { animation: none; } }
 
 .avvisi-list { max-width: 960px; margin: 1.5rem auto; padding: 0 2rem; }
 
@@ -274,7 +264,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .empty a { color: var(--p-blue-2); }
 
 /* ── Tile ─────────────────────────────────────────────── */
-.tile { position: relative; border-radius: 18px; min-height: 88px; background: color-mix(in srgb, var(--c) 15%, var(--tile-base)); transition: box-shadow .15s, transform .15s; }
+.tile { position: relative; border-radius: 18px; min-height: 88px; background: color-mix(in srgb, var(--c) 15%, var(--tile-base)); }
 .tile:hover, .tile:focus-within { box-shadow: 0 12px 26px color-mix(in srgb, var(--p-shadow-c) 16%, transparent); }
 .tile:hover:not(.open) { transform: translateY(-2px); }
 /* Aperta, la card esce dalla griglia e copre ciò che sta sotto: la tile resta
@@ -298,7 +288,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .tile-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .8rem; color: var(--p-text-2); opacity: .85; margin-top: .1rem; line-height: 1.35; }
 .tile.open .tile-desc { -webkit-line-clamp: unset; }
 .tile-badge { z-index: 1; position: absolute; top: .55rem; right: .6rem; border: 0; cursor: pointer; font: inherit; font-size: .68rem; font-weight: 700; background: color-mix(in srgb, var(--p-surface) 88%, transparent); color: var(--p-text-2); border-radius: 999px; padding: .18rem .3rem .18rem .55rem; display: inline-flex; align-items: center; }
-.tile-badge .material-icons { font-size: 16px; transition: transform .15s; }
+.tile-badge .material-icons { font-size: 16px; }
 .tile.open .tile-badge .material-icons { transform: rotate(180deg); }
 .tile-badge:hover, .tile-badge:focus-visible { background: var(--p-surface); color: var(--p-blue-2); }
 
@@ -659,7 +649,7 @@ dialog.ticket-close p { margin: 0 0 .4rem; color: var(--p-text-2); line-height: 
 .chat-notify-ask[hidden] { display: none; }
 .chat-notify-ask .material-icons { font-size: 1.1rem; color: var(--p-red-text); }
 .chat-notify-ask button { margin-left: auto; flex: none; border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-blue-2); border-radius: 999px; padding: .2rem .65rem; font: inherit; font-weight: 600; cursor: pointer; }
-.chat-toast { display: flex; align-items: flex-start; gap: .7rem; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--p-elev-4); color: var(--p-text); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 14px; box-shadow: var(--p-shadow); animation: chat-toast-in .25s ease-out; }
+.chat-toast { display: flex; align-items: flex-start; gap: .7rem; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--p-elev-4); color: var(--p-text); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 14px; box-shadow: var(--p-shadow); }
 .chat-toast[hidden] { display: none; }
 .chat-toast-icon { color: var(--p-blue-2); }
 .chat-toast-body { min-width: 0; }
@@ -668,8 +658,6 @@ dialog.ticket-close p { margin: 0 0 .4rem; color: var(--p-text-2); line-height: 
 .chat-toast-actions { display: flex; gap: .5rem; margin-top: .6rem; }
 .chat-toast-actions button { border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-text); border-radius: 999px; padding: .3rem .85rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .chat-toast-actions button.primary { background: var(--p-blue-solid); border-color: var(--p-blue-solid); color: var(--p-on-fill); }
-@keyframes chat-toast-in { from { opacity: 0; transform: translateY(.6rem); } }
-@media (prefers-reduced-motion: reduce) { .chat-toast { animation: none; } }
 .chat-visibility { display: flex; align-items: center; gap: .35rem; font-size: .78rem; color: var(--p-text-3); margin-bottom: .4rem; cursor: pointer; }
 
 dialog.chat { border: 0; padding: 0; background: var(--p-elev-3); color: var(--p-text); border-radius: 16px; width: min(880px, 96vw); height: min(640px, 92vh); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent), inset 0 1px 0 var(--p-elev-edge); overflow: hidden; }
@@ -793,7 +781,6 @@ dialog.chat[open] { display: flex; }
 .tema-switch button .material-icons { font-size: 18px; }
 .tema-switch button[aria-checked="true"] { color: var(--p-band-cta-text-2); }
 .tema-switch button:focus-visible { outline: 3px solid var(--p-on-fill); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .tema-switch-thumb, .tema-switch button { transition: none; } }
 
 /* Cambio tema con macchia d'inchiostro: tema.js mette tema-in-cambio su <html> solo durante il cambio,
    così le transizioni di pagina non ne sono toccate. Il cerchio (clip-path) lo anima tema.js. */

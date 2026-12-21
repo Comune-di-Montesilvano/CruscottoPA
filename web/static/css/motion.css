@@ -1,0 +1,79 @@
+/* Movimento della plancia (solo pagine con plancia_head, dopo plancia.css).
+   Token in app.css (--motion-*, --ease-*). Si animano solo transform e opacity;
+   le classi di stato (.is-entering, .is-leaving, .cp-dir-next/.cp-dir-prev,
+   .badge.just-earned) le mette motion.js. Con prefers-reduced-motion tutto si
+   spegne in un unico blocco, in fondo. */
+
+/* ── Keyframes ─────────────────────────────────────── */
+@keyframes mo-drop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes mo-drop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-4px); } }
+@keyframes mo-toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes mo-toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
+@keyframes mo-pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes mo-settle { 0% { transform: scale(1.06); } 100% { transform: none; } }
+@keyframes mo-dialog-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes mo-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.94); } }
+@keyframes mo-slide-next { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes mo-slide-prev { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes mo-open-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ── Pressione: scala .94, rilascio a molla ────────── */
+/* Solo transform. I bottoni con una transition propria (classe) la tengono. */
+button, .pill, .link-btn, .tile-main { transition: transform var(--motion-enter) var(--ease-spring); }
+button:active:not(:disabled), .pill:active, .link-btn:active, .tile-main:active { transform: scale(.94); transition-duration: 80ms; transition-timing-function: var(--ease-out); }
+body.personalizza .tile-main:active { transform: none; }
+
+/* ── Tile: si solleva (livello 2) e si apre a molla ── */
+.tile { transition: transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out); }
+.tile:hover:not(.open) { transform: translateY(-2px); background: color-mix(in srgb, var(--c) 15%, var(--p-elev-2)); }
+body.personalizza .tile:hover:not(.open) { background: color-mix(in srgb, var(--c) 15%, var(--tile-base)); }
+.tile.open .tile-card { animation: mo-open-in var(--motion-enter) var(--ease-spring); }
+.tile-badge .material-icons { transition: transform var(--motion-base) var(--ease-spring); }
+
+/* ── Tendine e popover: entrano da -4px, escono più brevi ── */
+.pop:popover-open, .search-results:not([hidden]) { animation: mo-drop-in var(--motion-base) var(--ease-out); }
+.pop.is-leaving, .search-results.is-leaving { animation: mo-drop-out var(--motion-fast) var(--ease-out) forwards; pointer-events: none; }
+
+/* ── Toast: da destra a molla ───────────────────────── */
+.chat-toast:not([hidden]) { animation: mo-toast-in var(--motion-enter) var(--ease-spring); }
+.chat-toast.is-leaving { animation: mo-toast-out var(--motion-base) var(--ease-out) forwards; pointer-events: none; }
+
+/* ── Finestre (dialog) e avvisi urgenti ─────────────── */
+dialog.is-entering { animation: mo-dialog-in var(--motion-enter) var(--ease-spring); }
+dialog.is-leaving { animation: mo-dialog-out var(--motion-base) var(--ease-out) forwards; }
+dialog.is-entering::backdrop { animation: mo-fade var(--motion-base) var(--ease-out); }
+dialog.is-leaving::backdrop { animation: mo-fade var(--motion-base) var(--ease-out) reverse forwards; }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Scorrimenti (carosello, pagine): entrano dal lato di arrivo ── */
+.cp-dir-next { animation: mo-slide-next var(--motion-enter) var(--ease-out); }
+.cp-dir-prev { animation: mo-slide-prev var(--motion-enter) var(--ease-out); }
+
+/* ── Spilla appena presa: pop a molla, una volta ────── */
+.badge.just-earned { animation: mo-pop var(--motion-enter) var(--ease-spring); }
+
+/* ── Personalizza: al rilascio la tile si assesta a molla ── */
+body.personalizza .tile.settle { animation: mo-settle var(--motion-enter) var(--ease-spring); }
+
+/* ── Controlli dei form ─────────────────────────────── */
+/* Casella della chat: stessa dimensione della nativa, spunta che scatta (solo transform). */
+.chat-visibility input[type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 1rem; height: 1rem; margin: 0; border: 1.5px solid var(--p-field-line); border-radius: 4px; background: var(--p-field-bg); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out); }
+.chat-visibility input[type=checkbox]::before { content: ""; position: absolute; inset: 1px; background: var(--p-on-fill); clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%); transform: scale(0); transition: transform var(--motion-base) var(--ease-spring); }
+.chat-visibility input[type=checkbox]:checked { background: var(--p-blue-solid); border-color: var(--p-blue-solid); }
+.chat-visibility input[type=checkbox]:checked::before { transform: scale(1); }
+.chat-visibility input[type=checkbox]:focus-visible { outline: 3px solid var(--p-focus); outline-offset: 2px; }
+/* Textarea dei ticket e delle risposte: il focus accende il bordo e l'alone */
+dialog.ticket textarea, dialog.ticket input:not([type=file]), .reply textarea { transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+dialog.ticket textarea:focus, dialog.ticket input:not([type=file]):focus { outline: none; border-color: var(--p-focus); box-shadow: 0 0 0 3px var(--p-focus-soft); }
+
+/* ── Riduci movimento: nessuna animazione né transizione ── */
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+	button:active:not(:disabled), .pill:active, .link-btn:active, .tile-main:active, .tile:hover:not(.open) { transform: none; }
+	/* «Ho letto» non si riempie più: la dicitura lo dice. */
+	.news-read.waiting::after, .urgent-foot button[data-read].waiting::after { content: " (fra poco)"; }
+	.news-read.waiting, .urgent-foot button[data-read].waiting { animation: none !important; }
+	/* Avviso notifiche: solo dissolvenza e alone, resta attivo (vedi plancia.css) */
+	.notify-off { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
+	body.personalizza .tile { animation: none !important; }
+}
