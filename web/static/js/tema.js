@@ -6,8 +6,8 @@
 	'use strict';
 	var root = document.documentElement;
 	var group = document.querySelector('.tema-switch');
-	if (!group) return;
-	var buttons = Array.prototype.slice.call(group.querySelectorAll('[data-tema-scelta]'));
+	// Senza selettore resta il ritorno da bfcache (pageshow, in fondo).
+	var buttons = group ? Array.prototype.slice.call(group.querySelectorAll('[data-tema-scelta]')) : [];
 	var scelte = buttons.map(function (b) { return b.getAttribute('data-tema-scelta'); });
 	var corrente = root.dataset.tema || 'auto';
 
@@ -112,6 +112,32 @@
 			if (inCorso === vt) root.classList.remove('tema-in-cambio');
 		}
 	}
+
+	// Indietro del browser: la pagina torna da bfcache (e.persisted) o con l'HTML
+	// della cache HTTP (le pagine non hanno Cache-Control): in entrambi i casi
+	// data-tema è quello di allora, ma il tema può essere cambiato altrove. Si
+	// rilegge il cookie e si applica senza animazione (subito e a ogni pageshow;
+	// se coincide non cambia nulla).
+	function temaDalCookie() {
+		var v = '';
+		document.cookie.split(/;\s*/).forEach(function (c) {
+			if (c.indexOf('cruscotto_tema=') === 0) v = c.slice('cruscotto_tema='.length);
+		});
+		return ['auto', 'chiaro', 'scuro'].indexOf(v) >= 0 ? v : 'auto';
+	}
+	function riallinea(e) {
+		if (e && e.persisted) {
+			root.classList.remove('tema-in-cambio');
+			inCorso = null;
+		}
+		var tema = temaDalCookie();
+		if (tema === corrente && root.dataset.tema === tema) return;
+		corrente = tema;
+		aggiornaSelettore(tema);
+		applica(tema);
+	}
+	riallinea();
+	window.addEventListener('pageshow', riallinea);
 
 	buttons.forEach(function (b, i) {
 		b.addEventListener('click', function () { scegli(scelte[i], b); });

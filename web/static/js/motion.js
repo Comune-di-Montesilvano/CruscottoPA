@@ -1,11 +1,16 @@
-// Movimento condiviso della plancia (window.CPMotion), caricato prima degli
-// altri script. Le classi di stato e i keyframes stanno in motion.css.
+// Movimento condiviso della plancia (window.CPMotion), caricato in testa senza
+// defer: pagereveal va registrato prima del primo render e CPMotion esiste già
+// quando partono gli altri script (defer). Qui body non esiste ancora: si usa
+// solo negli handler e in wireAll (DOMContentLoaded). Le classi di stato e i
+// keyframes stanno in motion.css.
 //   openDialog(dlg, origin?)   finestra modale che cresce dal punto del clic
 //   closeDialog(dlg, value?)   uscita animata, poi close(value)
 //   rubberBand(el)             elastico ai limiti dello scorrimento interno
 //   slide(el, "next"|"prev")   scorrimento nella direzione (carosello, calendario)
 //   armConfirm(btn, { question, warning?, onConfirm })  conferma a due clic
 //   toast(text, { kind: "error"|"info", sticky?, onClose? })  messaggi in pila
+//   leave(el, done?) / stay(el)  uscita breve prima di hidden (tendina, popup)
+//   earnBadge(btn)             spilla presa dal vivo: pop se mai vista
 // Transizioni tra le pagine: @view-transition in motion.css, direzione qui
 // (pageswap/pagereveal). Con riduci movimento niente movimento, funzioni intatte.
 (function () {
@@ -130,6 +135,29 @@
 		e.preventDefault();
 		closeDialog(dlg, e.submitter && e.submitter.hasAttribute("value") ? e.submitter.value : undefined);
 	});
+
+	// ── Uscite brevi di elementi con hidden ──────────────
+	// leave: classe is-leaving (animazione in motion.css), poi hidden e done().
+	// stay: annulla un'uscita in corso (elemento riaperto). Riduci movimento:
+	// nascosto subito.
+	function stay(el) {
+		if (!el || !el._cpLeaving) return;
+		el._cpLeaving();
+		el._cpLeaving = null;
+		el.classList.remove("is-leaving");
+	}
+	function leave(el, done) {
+		if (!el || el._cpLeaving) return;
+		const end = () => {
+			el._cpLeaving = null;
+			el.classList.remove("is-leaving");
+			el.hidden = true;
+			if (typeof done === "function") done();
+		};
+		if (el.hidden || reduced()) { end(); return; }
+		el.classList.add("is-leaving");
+		el._cpLeaving = afterAnimation(el, 400, end);
+	}
 
 	// ── Elastico ai limiti dello scorrimento ─────────────
 	// Spostamento nella variabile --rb (classi rb-active mentre si tira,
@@ -441,6 +469,20 @@
 			box.querySelectorAll(".cp-toast").forEach((t) => t.classList.add("seen"));
 			if (box.matches(":popover-open")) box.hidePopover();
 			host.append(box);
+			if (host !== document.body && !host._cpToastHome) {
+				// La finestra si chiude: la pila torna nel body con i messaggi
+				// rimasti (gli errori restano finché chiusi).
+				host._cpToastHome = true;
+				const home = () => {
+					host._cpToastHome = false;
+					if (box.parentElement !== host) return;
+					box.querySelectorAll(".cp-toast").forEach((t) => t.classList.add("seen"));
+					if (box.matches(":popover-open")) box.hidePopover();
+					document.body.append(box);
+					if (box.children.length) box.showPopover();
+				};
+				host.addEventListener("close", home, { once: true });
+			}
 		}
 		box.append(el);
 		if (!box.matches(":popover-open")) box.showPopover();
@@ -458,6 +500,48 @@
 		el.classList.add(cls);
 		afterAnimation(el, 600, () => el.classList.remove(cls));
 	}
+
+	// ── Spille: pop a molla la prima volta che compaiono prese ──
+	// Chiavi già viste in localStorage. Primo accesso (nessun elenco): quelle
+	// già prese si segnano viste senza pop. Senza localStorage niente pop (si
+	// ripeterebbe a ogni visita). Con riduci movimento la classe resta e il CSS
+	// spegne l'animazione.
+	const BADGE_KEY = "cruscotto:badge-visti";
+	function loadSeen() {
+		let v;
+		try { v = localStorage.getItem(BADGE_KEY); } catch (_) { return undefined; }
+		if (v === null) return null;
+		try { const a = JSON.parse(v); return Array.isArray(a) ? new Set(a.map(String)) : null; } catch (_) { return null; }
+	}
+	function popBadge(b) {
+		b.classList.remove("just-earned");
+		void b.offsetWidth; // riparte anche se già in corso
+		b.classList.add("just-earned");
+		afterAnimation(b, 600, () => b.classList.remove("just-earned"));
+	}
+	function wireBadges(scope) {
+		const all = scope.querySelectorAll ? scope.querySelectorAll(".badge[data-badge]") : [];
+		if (!all.length) return; // pagina senza spille: l'elenco non si inizia qui
+		let seen = loadSeen();
+		if (seen === undefined) return;
+		const first = seen === null;
+		if (first) seen = new Set();
+		let changed = first;
+		all.forEach((b) => {
+			if (!b.classList.contains("earned") || seen.has(b.dataset.badge)) return;
+			seen.add(b.dataset.badge);
+			changed = true;
+			if (!first) popBadge(b);
+		});
+		if (changed) { try { localStorage.setItem(BADGE_KEY, JSON.stringify([...seen])); } catch (_) { /* niente memoria */ } }
+	}
+	function earnBadge(b) {
+		if (!b) return;
+		b.classList.add("earned");
+		wireBadges(document);
+	}
+	// Il widget del mese arriva anche fuori banda (hx-swap-oob): tutta la pagina.
+	document.addEventListener("htmx:afterSettle", () => wireBadges(document));
 
 	// ── Transizioni tra le pagine: direzione ─────────────
 	// Indietro = Indietro del browser verso una voce precedente, oppure arrivo
@@ -489,9 +573,9 @@
 	});
 	window.addEventListener("pageshow", (e) => { if (e.persisted) delete root.dataset.dir; });
 
-	window.CPMotion = { openDialog, closeDialog, rubberBand, slide, armConfirm, toast };
+	window.CPMotion = { openDialog, closeDialog, rubberBand, slide, armConfirm, toast, leave, stay, earnBadge };
 
-	const wireAll = () => { wireRubber(document); rubberBand(document.body, { page: true }); };
+	const wireAll = () => { wireRubber(document); rubberBand(document.body, { page: true }); wireBadges(document); };
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wireAll);
 	else wireAll();
 })();

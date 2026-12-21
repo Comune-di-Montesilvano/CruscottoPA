@@ -43,8 +43,8 @@
 		});
 		const badge = document.querySelector('[data-badge="notifiche"]');
 		if (badge) {
-			badge.classList.add("earned");
 			badge.dataset.hint = badge.title;
+			CPMotion.earnBadge(badge); // pop la prima volta
 		}
 	}
 

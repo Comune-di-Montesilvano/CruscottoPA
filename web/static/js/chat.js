@@ -515,7 +515,7 @@
 			setTimeout(() => { toast.hidden = false; }, 1200);
 			try { localStorage.setItem(TOAST_KEY, today); localStorage.setItem(INTRO_KEY, "1"); } catch (_) { /* nulla */ }
 		}
-		toast.addEventListener("click", (e) => { if (e.target.closest("[data-chat-toast-close]")) toast.hidden = true; });
+		toast.addEventListener("click", (e) => { if (e.target.closest("[data-chat-toast-close]")) CPMotion.leave(toast); });
 	}
 
 	// «Mostra quando sono in chat»: chi lo nasconde non vede quello degli altri.

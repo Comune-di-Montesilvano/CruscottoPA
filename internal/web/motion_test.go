@@ -111,10 +111,10 @@ func TestMotionJS(t *testing.T) {
 	// motion.js nella plancia, prima degli altri script, mai nell'admin.
 	s, _ := newTestServer(t, nil)
 	body := do(t, s, "GET", "/", nil, nil, nil).Body.String()
-	tag := `<script src="/static/js/motion.js" defer></script>`
+	tag := `<script src="/static/js/motion.js"></script>`
 	i, j := strings.Index(body, tag), strings.Index(body, `/static/js/dashboard.js`)
 	if i < 0 || j < 0 || i > j {
-		t.Errorf("plancia_head: motion.js (defer) va incluso prima di dashboard.js (%d, %d)", i, j)
+		t.Errorf("plancia_head: motion.js (bloccante) va incluso prima di dashboard.js (%d, %d)", i, j)
 	}
 	if b := do(t, s, "GET", "/admin/login", nil, nil, nil).Body.String(); strings.Contains(b, "motion.js") {
 		t.Error("admin_login: motion.js è solo della plancia")

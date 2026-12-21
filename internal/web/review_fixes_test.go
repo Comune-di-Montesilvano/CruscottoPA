@@ -113,7 +113,12 @@ func TestNotifyBadgeLightsUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(js), `classList.add("earned")`) {
+	// La accende CPMotion.earnBadge (motion.js), che fa anche il pop della prima volta.
+	mo, err := os.ReadFile("../../web/static/js/motion.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(js), `CPMotion.earnBadge(badge)`) || !strings.Contains(string(mo), `b.classList.add("earned")`) {
 		t.Fatal("notifiche.js non accende la spilla dopo l'iscrizione")
 	}
 }

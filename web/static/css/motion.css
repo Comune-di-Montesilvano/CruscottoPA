@@ -145,5 +145,5 @@ dialog.ticket textarea:focus, dialog.ticket input:not([type=file]):focus, .reply
 	::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 	/* Conferma a due clic: pausa e scadenza restano (sicurezza), la barra è ferma e piena. */
 	.cp-arm-bubble .cp-arm-bar { animation: none !important; transform: none; opacity: 1; }
-	.rb-active > *, .rb-release > *, body.rb-page-active > *, body.rb-page-release > * { transform: none; }
+	.rb-active > *, .rb-release > *, body.rb-page-active > :not(dialog, script, [popover], .cp-arm-bubble), body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transform: none; }
 }

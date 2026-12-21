@@ -83,7 +83,8 @@
 					if (peopleCtrl === ctrl) peopleCtrl = null;
 					if (!d || !d.ok || input.value.trim() !== typed) return;
 					people = { q: typed, list: Array.isArray(d.persone) ? d.persone : [] };
-					if (!list.hidden) render(true);
+					// Tendina aperta (non in uscita): si aggiorna con le persone.
+					if (input.getAttribute("aria-expanded") === "true") render(true);
 				})
 				.catch(() => { /* annullata o Rubrica giù: nessun gruppo */ });
 		}, 250);
@@ -118,10 +119,11 @@
 		if (text) e.textContent = text;
 		return e;
 	}
+	// Chiusa subito per tastiera e lettori di schermo; la tendina esce breve
+	// (CPMotion.leave), poi si svuota.
 	function closeResults() {
 		if (!list) return;
-		list.hidden = true;
-		list.replaceChildren();
+		if (!list.hidden) CPMotion.leave(list, () => list.replaceChildren());
 		input.setAttribute("aria-expanded", "false");
 		input.removeAttribute("aria-activedescendant");
 		options = [];
@@ -266,6 +268,7 @@
 			list.append(group);
 		}
 		if (!options.length) list.append(el("div", "search-empty", `Nessun risultato per «${typed}»`));
+		CPMotion.stay(list); // riaperta mentre esce: resta
 		list.hidden = false;
 		input.setAttribute("aria-expanded", "true");
 		const kept = prevHref ? options.findIndex((o) => o.href === prevHref) : -1;
@@ -275,7 +278,7 @@
 		input.addEventListener("input", () => { navigated = false; render(); schedulePeople(); });
 		input.addEventListener("focus", () => { if (input.value.trim()) render(); });
 		input.addEventListener("keydown", (e) => {
-			if (list.hidden) return;
+			if (input.getAttribute("aria-expanded") !== "true") return;
 			if (e.key === "ArrowDown" && options.length) { e.preventDefault(); navigated = true; setActive((active + 1) % options.length, true); }
 			else if (e.key === "ArrowUp" && options.length) { e.preventDefault(); navigated = true; setActive((active - 1 + options.length) % options.length, true); }
 			else if (e.key === "Enter" && active >= 0) { e.preventDefault(); options[active].click(); }
