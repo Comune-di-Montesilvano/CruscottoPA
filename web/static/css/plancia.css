@@ -1,34 +1,36 @@
 /* Plancia: direzione "chiaro istituzionale" con tile pastello (vedi spec plancia v2). */
 body.plancia {
-	/* Colori: solo token. Il tema scuro li ridefinisce in fondo al file (prefers-color-scheme). */
-	--p-blue-1: #0b3a7e; --p-blue-2: #1565c0; --p-blue-3: #1e88e5;
+	/* Colori: solo token, ognuno con light-dark(<chiaro>, <scuro>); sceglie color-scheme (data-tema su <html>, app.css). */
+	--p-blue-1: light-dark(#0b3a7e, #a9c9ff); --p-blue-2: light-dark(#1565c0, #7ab0f5); --p-blue-3: light-dark(#1e88e5, #5b9cf0);
 	/* blu pieno sotto testo bianco (bottoni, punti, avatar) */
-	--p-blue-solid: #1565c0; --p-blue-solid-2: #0b3a7e; --p-ring: #1565c0;
+	--p-blue-solid: light-dark(#1565c0, #2563c9); --p-blue-solid-2: light-dark(#0b3a7e, #1b4f9f); --p-ring: light-dark(#1565c0, #5b9cf0);
 	/* anelli di focus: velati al chiaro, pieni al buio (contrasto ≥ 3:1 sul fondo scuro) */
-	--p-focus: color-mix(in srgb, var(--p-ring) 45%, transparent); --p-focus-soft: color-mix(in srgb, var(--p-ring) 30%, transparent); --p-focus-glow: color-mix(in srgb, var(--p-ring) 25%, transparent);
+	--p-focus: light-dark(color-mix(in srgb, var(--p-ring) 45%, transparent), var(--p-ring)); --p-focus-soft: light-dark(color-mix(in srgb, var(--p-ring) 30%, transparent), var(--p-ring)); --p-focus-glow: light-dark(color-mix(in srgb, var(--p-ring) 25%, transparent), var(--p-ring));
 	/* fasce blu (testata, pagine secondarie, Assistenza) e loro bottoni bianchi; --p-on-fill = testo sui fondi pieni (blu, rosso, verde) */
-	--p-band-1: #0b3a7e; --p-band-2: #1565c0; --p-band-3: #1e88e5; --p-on-fill: #fff;
-	--p-band-cta-bg: #fff; --p-band-cta-hover: #eff6ff; --p-band-cta-text: #1565c0; --p-band-cta-text-2: #0b3a7e;
-	--p-page: #f4f6fa; --p-text: #101828; --p-text-2: #344054; --p-text-3: #667085; --p-text-4: #98a2b3;
-	--p-surface: #fff; --p-surface-2: #f2f4f7; --p-badge-bg: #eef1f5;
-	--p-line: #e4e7ec; --p-line-2: #d0d5dd; --p-field-line: #c5ccd6; --p-field-bg: #fff;
-	--p-shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
-	--p-shadow-c: #101828; --p-shadow-deep: #000;
-	--p-hover-bg: #eff6ff; --p-active-bg: #eff4ff; --p-blue-soft: #e8f0fe; --p-badge-earned: #e3eefc; --p-blue-ring: #dbeafe; --p-blue-edge: #d1e0ff;
-	--p-urgent: #d92d20; --p-urgent-bg: #fef3f2; --p-maint: #f79009; --p-maint-bg: #fef0c7; --p-news: #1570ef; --p-news-bg: #eff8ff;
-	--p-red-solid: #b42318; --p-red-solid-2: #e5372b; --p-red-text: #b42318; --p-red-soft: #fda29b; --p-red-glow: #ff5a4b;
-	--p-cta-bg: #fff; --p-cta-hover: #fee4e2;
-	--p-green: #2e7d32; --p-green-text: #027a48; --p-green-hover: #1b7f3b;
-	--p-amber-text: #b54708; --p-maint-text: #93370d; --p-star: #f5a524; --p-hot: #e8590c;
-	--p-together-text: #cfe0f7; --p-milestone: #fff3c4; --p-milestone-line: #8a6d1f;
+	--p-band-1: light-dark(#0b3a7e, #0a2350); --p-band-2: light-dark(#1565c0, #0f3a78); --p-band-3: light-dark(#1e88e5, #16509a); --p-on-fill: light-dark(#fff, #fff);
+	--p-band-cta-bg: light-dark(#fff, #e6edf8); --p-band-cta-hover: light-dark(#eff6ff, #d4e0f2); --p-band-cta-text: light-dark(#1565c0, #0f3a78); --p-band-cta-text-2: light-dark(#0b3a7e, #0a2350);
+	--p-page: var(--p-elev-0); --p-text: light-dark(#101828, #e8ecf3); --p-text-2: light-dark(#344054, #c3cbd8); --p-text-3: light-dark(#667085, #98a3b5); --p-text-4: light-dark(#626e84, #8f9aaa);
+	--p-surface: var(--p-elev-1); --p-surface-2: light-dark(#f2f4f7, #1f2838); --p-badge-bg: light-dark(#eef1f5, #232c3c);
+	--p-line: light-dark(#e4e7ec, #2a3446); --p-line-2: light-dark(#d0d5dd, #3a4558); --p-field-line: light-dark(#8090a6, #7d8ca5); --p-field-bg: light-dark(#fff, #111827);
+	--p-shadow: 0 1px 2px light-dark(rgba(16, 24, 40, .06), rgba(0, 0, 0, .4)), 0 1px 3px light-dark(rgba(16, 24, 40, .08), transparent), 0 0 0 1px light-dark(transparent, #232c3c);
+	--p-shadow-c: light-dark(#101828, #000); --p-shadow-deep: light-dark(#000, #000);
+	--p-hover-bg: light-dark(#eff6ff, #1c2b47); --p-active-bg: light-dark(#eff4ff, #1f3050); --p-blue-soft: light-dark(#e8f0fe, #1c2b47); --p-badge-earned: light-dark(#e3eefc, #1c2b47); --p-blue-ring: light-dark(#dbeafe, #22355a); --p-blue-edge: light-dark(#d1e0ff, #2a4270);
+	--p-urgent: light-dark(#d92d20, #f97066); --p-urgent-bg: light-dark(#fef3f2, #3a1a1c); --p-maint: light-dark(#f79009, #fdb022); --p-maint-bg: light-dark(#fef0c7, #3a2b12); --p-news: light-dark(#1570ef, #5b9cf0); --p-news-bg: light-dark(#eff8ff, #16233a);
+	--p-red-solid: light-dark(#b42318, #b42318); --p-red-solid-2: light-dark(#e5372b, #d92d20); --p-red-text: light-dark(#b42318, #ff9b93); --p-red-soft: light-dark(#fda29b, #a83a33); --p-red-glow: light-dark(#ff5a4b, #ff5a4b);
+	--p-cta-bg: light-dark(#fff, #fff); --p-cta-hover: light-dark(#fee4e2, #fee4e2);
+	--p-green: light-dark(#2e7d32, #2e7d32); --p-green-text: light-dark(#027a48, #6ce9a6); --p-green-hover: light-dark(#1b7f3b, #6ce9a6);
+	--p-amber-text: light-dark(#b54708, #fdb022); --p-maint-text: light-dark(#93370d, #fec84b); --p-star: light-dark(#f5a524, #f5a524); --p-hot: light-dark(#e8590c, #ff8a4c);
+	--p-together-text: light-dark(#cfe0f7, #cfe0f7); --p-milestone: light-dark(#fff3c4, #fff3c4); --p-milestone-line: light-dark(#8a6d1f, #8a6d1f);
 	/* tile: pastello = colore dell'app al 15% su --tile-base; riquadro icona sempre chiaro */
-	--tile-base: #fff; --p-icon-box: rgba(255, 255, 255, .82);
+	/* Rilievo: più in alto = più illuminato (0 pagina, 1 tile/widget, 2 tendine/popover/tile aperta, 3 dialog, 4 toast). In chiaro 1-4 = bianco e il bordo alto è trasparente. */
+	--p-elev-0: light-dark(#f4f6fa, #0f1420); --p-elev-1: light-dark(#fff, #171e2c); --p-elev-2: light-dark(#fff, #1f2838); --p-elev-3: light-dark(#fff, #273247); --p-elev-4: light-dark(#fff, #2b384e); --p-elev-edge: light-dark(transparent, #44546e); --p-elev-edge-b: light-dark(var(--p-line), #44546e);
+	--tile-base: light-dark(#fff, #1c2333); --p-icon-box: light-dark(rgba(255, 255, 255, .82), #fff);
 	background: var(--p-page); color: var(--p-text);
 	/* Rientro laterale comune: su schermi larghi allinea testata, ricerca e avvisi alla griglia (.layout, max 1500px). */
 	--p-gutter: max(2rem, calc(50% - 750px + 2rem));
 }
 /* Sfondo dietro i dialog: token su ::backdrop, che nei motori meno recenti non eredita dalla pagina. */
-::backdrop { --p-backdrop: rgba(16, 24, 40, .45); --p-urgent-backdrop: rgba(60, 8, 8, .72); }
+::backdrop { --p-backdrop: light-dark(rgba(16, 24, 40, .45), rgba(0, 0, 0, .6)); --p-urgent-backdrop: light-dark(rgba(60, 8, 8, .72), rgba(30, 4, 4, .8)); }
 
 /* ── Testata ─────────────────────────────────────────── */
 .hero { background: linear-gradient(120deg, var(--p-band-1) 0%, var(--p-band-2) 55%, var(--p-band-3) 100%); color: var(--p-on-fill); padding: 1.3rem var(--p-gutter) 3.2rem; position: relative; overflow: hidden; }
@@ -53,7 +55,7 @@ body.plancia {
 .hero-chip .material-icons { font-size: 15px; opacity: .85; }
 /* Notifiche non attive: avviso rosso al centro della testata, pulsa piano
    finché non si attivano. Solo dissolvenza e alone (nessun movimento): resta
-   attivo anche con «effetti di animazione» spenti (prefers-reduced-motion). */
+   attivo anche con «effetti di animazione» spenti (eccezione in motion.css). */
 .hero-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
 .notify-off { display: inline-flex; align-items: center; gap: .8rem; padding: .55rem .6rem .55rem .6rem; border: 1px solid color-mix(in srgb, var(--p-on-fill) 28%, transparent); border-radius: 16px; background: linear-gradient(135deg, var(--p-red-solid-2), var(--p-red-solid)); color: var(--p-on-fill); font: inherit; text-align: left; cursor: pointer; box-shadow: 0 10px 28px color-mix(in srgb, var(--p-red-solid) 45%, transparent); animation: notify-pulse 2.4s ease-in-out infinite; }
 .notify-off[hidden] { display: none; }
@@ -97,7 +99,7 @@ body.plancia {
 /* Ricerca a tendina: risultati raggruppati sopra la pagina. */
 .search-wrap { position: relative; z-index: 2; margin: -1.6rem var(--p-gutter) 0; }
 .search-wrap:has(.search-results:not([hidden])) { z-index: 25; }
-.search-results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--p-surface); border-radius: 14px; box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 25%, transparent); padding: .4rem; max-height: min(70vh, 520px); overflow-y: auto; }
+.search-results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--p-elev-2); border-radius: 14px; box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 25%, transparent), inset 0 1px 0 var(--p-elev-edge); padding: .4rem; max-height: min(70vh, 520px); overflow-y: auto; }
 .search-group { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--p-text-3); padding: .55rem .7rem .25rem; }
 .search-option { display: flex; align-items: center; gap: .75rem; padding: .5rem .7rem; border-radius: 10px; color: var(--p-text); text-decoration: none; }
 .search-option.active { background: var(--p-active-bg); }
@@ -137,10 +139,6 @@ body.plancia {
 .news-read[disabled], .urgent-foot button[data-read][disabled] { cursor: default; background-image: linear-gradient(90deg, color-mix(in srgb, var(--p-on-fill) 28%, transparent) 0 0); background-repeat: no-repeat; background-size: 0 100%; opacity: .75; }
 .news-read.waiting, .urgent-foot button[data-read].waiting { animation: read-fill 6s linear forwards; }
 @keyframes read-fill { to { background-size: 100% 100%; } }
-@media (prefers-reduced-motion: reduce) {
-	.news-read.waiting, .urgent-foot button[data-read].waiting { animation: none; }
-	.news-read.waiting::after, .urgent-foot button[data-read].waiting::after { content: " (fra poco)"; }
-}
 .news-read-done { display: inline-flex; align-items: center; gap: .2rem; margin: .6rem 0 0 .5rem; font-size: .85rem; font-weight: 600; color: var(--p-green-text); }
 .news-read-done .material-icons { font-size: 18px; }
 .news-readers { margin: .5rem 0 0; font-size: .78rem; color: var(--p-text-3); }
@@ -187,10 +185,6 @@ body.personalizza .category.dragging { pointer-events: none; background: var(--p
 .drag-placeholder { border: 2px dashed color-mix(in srgb, var(--p-ring) 45%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--p-ring) 5%, transparent); }
 .drag-placeholder.is-category { margin-bottom: 1.3rem; border-radius: 12px; }
 @keyframes pers-wiggle { from { transform: rotate(-.4deg); } to { transform: rotate(.4deg); } }
-/* Con «effetti di animazione» spenti nel sistema: solo il bordo, niente tremolio. */
-@media (prefers-reduced-motion: reduce) {
-	body.personalizza .tile { animation: none; }
-}
 
 /* I tuoi ultimi 30 giorni: numeri di chi guarda e spille (prese colorate, da prendere grigie). */
 .widget-mese .month-big { margin: 0 0 .35rem; color: var(--p-text-2); font-size: .9rem; }
@@ -244,15 +238,13 @@ body.plancia:has(.tile.open, .news-expand[open])::before { opacity: 1; visibilit
    così la pagina sotto non salta a ogni rotazione. */
 .carousel.js-on .carousel-track { display: grid; }
 .carousel.js-on .news { grid-area: 1 / 1; visibility: hidden; margin-bottom: 0; }
-.carousel.js-on .news.active { visibility: visible; animation: news-in .35s ease; }
+.carousel.js-on .news.active { visibility: visible; }
 .carousel.js-on .carousel-controls { margin-top: .6rem; }
-@keyframes news-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .carousel.js-on .news.active { animation: none; } }
 
 .avvisi-list { max-width: 960px; margin: 1.5rem auto; padding: 0 2rem; }
 
 /* ── Urgenti a tutto schermo ──────────────────────────── */
-dialog.urgent { border: 0; background: var(--p-surface); padding: 0; border-radius: 16px; width: min(620px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 45%, transparent); color: var(--p-text); }
+dialog.urgent { border: 0; background: var(--p-elev-3); padding: 0; border-radius: 16px; width: min(620px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 45%, transparent), inset 0 1px 0 var(--p-elev-edge); color: var(--p-text); }
 dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .urgent-head { background: var(--p-red-solid); color: var(--p-on-fill); padding: 1.1rem 1.4rem; display: flex; gap: .8rem; align-items: center; }
 .urgent-badge { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; background: color-mix(in srgb, var(--p-on-fill) 18%, transparent); padding: .25rem .55rem; border-radius: 4px; font-weight: 700; }
@@ -272,9 +264,8 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .empty a { color: var(--p-blue-2); }
 
 /* ── Tile ─────────────────────────────────────────────── */
-.tile { position: relative; border-radius: 18px; min-height: 88px; background: color-mix(in srgb, var(--c) 15%, var(--tile-base)); transition: box-shadow .15s, transform .15s; }
+.tile { position: relative; border-radius: 18px; min-height: 88px; background: color-mix(in srgb, var(--c) 15%, var(--tile-base)); }
 .tile:hover, .tile:focus-within { box-shadow: 0 12px 26px color-mix(in srgb, var(--p-shadow-c) 16%, transparent); }
-.tile:hover:not(.open) { transform: translateY(-2px); }
 /* Aperta, la card esce dalla griglia e copre ciò che sta sotto: la tile resta
    alta com'era (altezza fissata da dashboard.js), nulla si sposta. */
 .tile { display: flex; flex-direction: column; }
@@ -284,7 +275,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .tile-card { position: relative; flex: 1; display: flex; flex-direction: column; border-radius: 18px; background: inherit; }
 .tile-card > .tile-main { flex: 1; }
 .tile.open { z-index: 30; }
-.tile.open .tile-card { position: absolute; top: 0; left: 0; right: 0; min-height: 100%; box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 32%, transparent); }
+.tile.open .tile-card { position: absolute; top: 0; left: 0; right: 0; min-height: 100%; background: color-mix(in srgb, var(--c) 15%, var(--p-elev-2)); box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 32%, transparent), inset 0 1px 0 var(--p-elev-edge); }
 .tile-main { display: flex; align-items: center; gap: .85rem; padding: 1rem; text-decoration: none; color: var(--p-text); border-radius: 18px; }
 .tile-main:focus-visible { outline: 3px solid var(--p-focus); outline-offset: 2px; }
 .tile-icon { width: 50px; height: 50px; border-radius: 14px; background: var(--p-icon-box); display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
@@ -296,7 +287,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .tile-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .8rem; color: var(--p-text-2); opacity: .85; margin-top: .1rem; line-height: 1.35; }
 .tile.open .tile-desc { -webkit-line-clamp: unset; }
 .tile-badge { z-index: 1; position: absolute; top: .55rem; right: .6rem; border: 0; cursor: pointer; font: inherit; font-size: .68rem; font-weight: 700; background: color-mix(in srgb, var(--p-surface) 88%, transparent); color: var(--p-text-2); border-radius: 999px; padding: .18rem .3rem .18rem .55rem; display: inline-flex; align-items: center; }
-.tile-badge .material-icons { font-size: 16px; transition: transform .15s; }
+.tile-badge .material-icons { font-size: 16px; }
 .tile.open .tile-badge .material-icons { transform: rotate(180deg); }
 .tile-badge:hover, .tile-badge:focus-visible { background: var(--p-surface); color: var(--p-blue-2); }
 
@@ -351,7 +342,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .guides li a:hover { color: var(--p-blue-2); }
 
 /* Popover dei giorni del calendario (posizionati da dashboard.js). */
-.pop { position: fixed; inset: auto; margin: 0; width: 240px; background: var(--p-surface); color: var(--p-text); border: 1px solid var(--p-line); border-radius: 12px; box-shadow: 0 14px 34px color-mix(in srgb, var(--p-shadow-c) 20%, transparent); padding: .7rem .85rem; font-size: .82rem; text-align: left; }
+.pop { position: fixed; inset: auto; margin: 0; width: 240px; background: var(--p-elev-2); color: var(--p-text); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 12px; box-shadow: 0 14px 34px color-mix(in srgb, var(--p-shadow-c) 20%, transparent); padding: .7rem .85rem; font-size: .82rem; text-align: left; }
 .pop-title { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--p-text-3); margin-bottom: .3rem; }
 .pop ul { list-style: none; margin: 0; padding: 0; }
 .pop li { padding: .2rem 0; }
@@ -384,7 +375,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .foot-link:hover { color: var(--p-blue-2); text-decoration: underline; }
 
 /* Popup di primo accesso per le notifiche */
-dialog.notify-ask { border: 0; background: var(--p-surface); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(440px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent); color: var(--p-text); }
+dialog.notify-ask { border: 0; background: var(--p-elev-3); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(440px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent), inset 0 1px 0 var(--p-elev-edge); color: var(--p-text); }
 dialog.notify-ask::backdrop { background: var(--p-backdrop); }
 dialog.notify-ask h2 { margin: 0 0 .5rem; font-size: 1.15rem; text-transform: none; letter-spacing: normal; color: var(--p-text); }
 dialog.notify-ask p { margin: 0 0 1rem; color: var(--p-text-2); line-height: 1.5; }
@@ -443,7 +434,7 @@ dialog.notify-blocked { width: min(600px, 94vw); max-height: 90vh; overflow-y: a
 }
 
 /* Ticket: dialog «Apri un ticket». */
-dialog.ticket { border: 0; background: var(--p-surface); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent); color: var(--p-text); }
+dialog.ticket { border: 0; background: var(--p-elev-3); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent), inset 0 1px 0 var(--p-elev-edge); color: var(--p-text); }
 dialog.ticket::backdrop { background: var(--p-backdrop); }
 dialog.ticket h2 { margin: 0 0 .8rem; font-size: 1.15rem; text-transform: none; letter-spacing: normal; color: var(--p-text); }
 dialog.ticket label { display: block; margin: .7rem 0 .2rem; font-weight: 600; }
@@ -481,10 +472,10 @@ dialog.ticket .ticket-remove { border: 0; padding: 0 .3rem; background: none; fo
 
 /* ── Ticket: stati, widget, elenco, conversazione ───────────────────────── */
 /* Ogni stato ha un colore: barra a sinistra delle righe ed etichetta. */
-.st-new { --st: #1570ef; --st-bg: #eff8ff; }
-.st-open { --st: #0e9384; --st-bg: #f0fdf9; }
-.st-pending { --st: var(--p-amber-text); --st-bg: #fef0c7; }
-.st-closed { --st: #667085; --st-bg: var(--p-surface-2); }
+.st-new { --st: light-dark(#1570ef, #5b9cf0); --st-bg: light-dark(#eff8ff, #16233a); }
+.st-open { --st: light-dark(#0e9384, #2ed3b7); --st-bg: light-dark(#f0fdf9, #10302b); }
+.st-pending { --st: light-dark(var(--p-amber-text), #fdb022); --st-bg: light-dark(#fef0c7, #3a2b12); }
+.st-closed { --st: light-dark(#667085, #98a3b5); --st-bg: light-dark(var(--p-surface-2), #232c3c); }
 
 /* Widget «I miei ticket» */
 .tw-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .5rem; }
@@ -571,7 +562,6 @@ dialog.ticket .ticket-remove { border: 0; padding: 0 .3rem; background: none; fo
 .reply { background: var(--p-surface); border-radius: 16px; box-shadow: var(--p-shadow); padding: 1rem 1.1rem; margin-left: 2.8rem; }
 .reply-label { display: block; font-weight: 600; color: var(--p-text-2); margin-bottom: .45rem; }
 .reply textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: .6rem .7rem; border: 1px solid var(--p-field-line); border-radius: 10px; background: var(--p-field-bg); color: var(--p-text); resize: vertical; min-height: 5.5rem; }
-.reply textarea:focus { outline: 2px solid var(--p-blue-3); outline-offset: 1px; border-color: transparent; }
 .reply-files { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem; }
 .reply-files li { display: inline-flex; align-items: center; gap: .2rem; background: var(--p-page); border-radius: 999px; padding: .15rem .3rem .15rem .7rem; font-size: .82rem; }
 .reply-actions { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-top: .7rem; }
@@ -657,7 +647,7 @@ dialog.ticket-close p { margin: 0 0 .4rem; color: var(--p-text-2); line-height: 
 .chat-notify-ask[hidden] { display: none; }
 .chat-notify-ask .material-icons { font-size: 1.1rem; color: var(--p-red-text); }
 .chat-notify-ask button { margin-left: auto; flex: none; border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-blue-2); border-radius: 999px; padding: .2rem .65rem; font: inherit; font-weight: 600; cursor: pointer; }
-.chat-toast { display: flex; align-items: flex-start; gap: .7rem; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--p-surface); color: var(--p-text); border: 1px solid var(--p-line); border-radius: 14px; box-shadow: var(--p-shadow); animation: chat-toast-in .25s ease-out; }
+.chat-toast { display: flex; align-items: flex-start; gap: .7rem; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--p-elev-4); color: var(--p-text); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 14px; box-shadow: var(--p-shadow); }
 .chat-toast[hidden] { display: none; }
 .chat-toast-icon { color: var(--p-blue-2); }
 .chat-toast-body { min-width: 0; }
@@ -666,11 +656,9 @@ dialog.ticket-close p { margin: 0 0 .4rem; color: var(--p-text-2); line-height: 
 .chat-toast-actions { display: flex; gap: .5rem; margin-top: .6rem; }
 .chat-toast-actions button { border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-text); border-radius: 999px; padding: .3rem .85rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .chat-toast-actions button.primary { background: var(--p-blue-solid); border-color: var(--p-blue-solid); color: var(--p-on-fill); }
-@keyframes chat-toast-in { from { opacity: 0; transform: translateY(.6rem); } }
-@media (prefers-reduced-motion: reduce) { .chat-toast { animation: none; } }
 .chat-visibility { display: flex; align-items: center; gap: .35rem; font-size: .78rem; color: var(--p-text-3); margin-bottom: .4rem; cursor: pointer; }
 
-dialog.chat { border: 0; padding: 0; background: var(--p-surface); color: var(--p-text); border-radius: 16px; width: min(880px, 96vw); height: min(640px, 92vh); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent); overflow: hidden; }
+dialog.chat { border: 0; padding: 0; background: var(--p-elev-3); color: var(--p-text); border-radius: 16px; width: min(880px, 96vw); height: min(640px, 92vh); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent), inset 0 1px 0 var(--p-elev-edge); overflow: hidden; }
 dialog.chat::backdrop { background: var(--p-backdrop); }
 dialog.chat[open] { display: flex; }
 .chat-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
@@ -752,7 +740,7 @@ dialog.chat[open] { display: flex; }
 .chat-logout:hover, .chat-logout:focus-visible { color: var(--p-text-2); text-decoration: underline; }
 .chat-emoji-btn { border: 0; background: none; color: var(--p-text-3); cursor: pointer; padding: .2rem; border-radius: 50%; display: inline-grid; place-items: center; }
 .chat-emoji-btn:hover, .chat-emoji-btn[aria-expanded="true"] { background: var(--p-hover-bg); color: var(--p-blue-2); }
-.chat-emoji { position: absolute; left: 1rem; bottom: calc(100% - .4rem); z-index: 2; width: min(20.5rem, calc(100% - 2rem)); display: grid; gap: .3rem; padding: .4rem; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 12px; box-shadow: var(--p-shadow); }
+.chat-emoji { position: absolute; left: 1rem; bottom: calc(100% - .4rem); z-index: 2; width: min(20.5rem, calc(100% - 2rem)); display: grid; gap: .3rem; padding: .4rem; background: var(--p-elev-2); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 12px; box-shadow: var(--p-shadow); }
 .chat-emoji-tabs { display: flex; gap: .1rem; border-bottom: 1px solid var(--p-line); padding-bottom: .3rem; }
 .chat-emoji-tab { flex: 1; border: 0; background: none; font-size: 1.1rem; line-height: 1; padding: .3rem 0; border-radius: 8px; cursor: pointer; opacity: .6; }
 .chat-emoji-tab:hover, .chat-emoji-tab:focus-visible { background: var(--p-hover-bg); opacity: 1; }
@@ -771,33 +759,38 @@ dialog.chat[open] { display: flex; }
 	.chat-msg { max-width: 88%; }
 }
 
-/* Tema scuro: segue Windows / il browser. Ultimo blocco del file, così vince sulle regole sopra a parità di specificità. */
+/* Icone delle app nella ricerca, al buio: colori scuri illeggibili sul fondo scuro → riquadro chiaro come nelle tile.
+   Tema scelto (scuro) e tema automatico al buio. */
+:root[data-tema=scuro] .search-option .search-app-icon { background: var(--p-icon-box); border-radius: 6px; }
 @media (prefers-color-scheme: dark) {
-	body.plancia {
-		--p-blue-1: #a9c9ff; --p-blue-2: #7ab0f5; --p-blue-3: #5b9cf0;
-		--p-blue-solid: #2563c9; --p-blue-solid-2: #1b4f9f; --p-ring: #5b9cf0;
-		--p-focus: var(--p-ring); --p-focus-soft: var(--p-ring); --p-focus-glow: var(--p-ring);
-		--p-band-1: #0a2350; --p-band-2: #0f3a78; --p-band-3: #16509a; --p-on-fill: #fff;
-		--p-band-cta-bg: #e6edf8; --p-band-cta-hover: #d4e0f2; --p-band-cta-text: #0f3a78; --p-band-cta-text-2: #0a2350;
-		--p-page: #0f1420; --p-text: #e8ecf3; --p-text-2: #c3cbd8; --p-text-3: #98a3b5; --p-text-4: #7a879b;
-		--p-surface: #171e2c; --p-surface-2: #1f2838; --p-badge-bg: #232c3c;
-		--p-line: #2a3446; --p-line-2: #3a4558; --p-field-line: #3a465b; --p-field-bg: #111827;
-		--p-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 0 0 1px #232c3c;
-		--p-shadow-c: #000; --p-shadow-deep: #000;
-		--p-hover-bg: #1c2b47; --p-active-bg: #1f3050; --p-blue-soft: #1c2b47; --p-badge-earned: #1c2b47; --p-blue-ring: #22355a; --p-blue-edge: #2a4270;
-		--p-urgent: #f97066; --p-urgent-bg: #3a1a1c; --p-maint: #fdb022; --p-maint-bg: #3a2b12; --p-news: #5b9cf0; --p-news-bg: #16233a;
-		--p-red-solid: #b42318; --p-red-solid-2: #d92d20; --p-red-text: #ff9b93; --p-red-soft: #a83a33; --p-red-glow: #ff5a4b;
-		--p-cta-bg: #fff; --p-cta-hover: #fee4e2;
-		--p-green: #2e7d32; --p-green-text: #6ce9a6; --p-green-hover: #6ce9a6;
-		--p-amber-text: #fdb022; --p-maint-text: #fec84b; --p-star: #f5a524; --p-hot: #ff8a4c;
-		--p-together-text: #cfe0f7; --p-milestone: #fff3c4; --p-milestone-line: #8a6d1f;
-		--tile-base: #1c2333; --p-icon-box: #fff;
-	}
-	::backdrop { --p-backdrop: rgba(0, 0, 0, .6); --p-urgent-backdrop: rgba(30, 4, 4, .8); }
-	/* icone delle app nella ricerca: colori scuri illeggibili sul fondo scuro → riquadro chiaro come nelle tile */
-	.search-option .search-app-icon { background: var(--p-icon-box); border-radius: 6px; }
-	.st-new { --st: #5b9cf0; --st-bg: #16233a; }
-	.st-open { --st: #2ed3b7; --st-bg: #10302b; }
-	.st-pending { --st: #fdb022; --st-bg: #3a2b12; }
-	.st-closed { --st: #98a3b5; --st-bg: #232c3c; }
+	:root:not([data-tema=chiaro]) .search-option .search-app-icon { background: var(--p-icon-box); border-radius: 6px; }
 }
+
+/* Selettore del tema (Automatico/Chiaro/Scuro) sulla banda blu: pillola con tre icone, la scelta
+   attiva è un pomello bianco che scivola con la molla. Posizione del pomello = indice del bottone attivo. */
+.tema-switch { position: relative; isolation: isolate; display: inline-flex; align-items: center; flex-shrink: 0; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--p-band-1) 35%, transparent); border: 1px solid color-mix(in srgb, var(--p-on-fill) 28%, transparent); }
+.hero-bar .tema-switch { margin-left: .75rem; }
+.hero-bar .back-btn ~ .brand { margin-left: auto; }
+.thero-bar .tema-switch { margin-left: auto; }
+.tema-switch-thumb { position: absolute; top: 2px; left: 2px; width: 32px; height: 32px; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--p-band-cta-bg); box-shadow: 0 1px 3px color-mix(in srgb, var(--p-band-1) 40%, transparent); transform: translateX(0); transition: transform var(--motion-enter) var(--ease-spring); }
+.tema-switch:has([data-tema-scelta]:nth-of-type(1)[aria-checked="true"]) .tema-switch-thumb { transform: translateX(0); }
+.tema-switch:has([data-tema-scelta]:nth-of-type(2)[aria-checked="true"]) .tema-switch-thumb { transform: translateX(100%); }
+.tema-switch:has([data-tema-scelta]:nth-of-type(3)[aria-checked="true"]) .tema-switch-thumb { transform: translateX(200%); }
+.tema-switch button { position: relative; z-index: 1; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--p-on-fill); cursor: pointer; transition: color var(--motion-base) var(--ease-out), background-color var(--motion-fast) var(--ease-out); }
+/* Area cliccabile 32x44 (icone e pillola restano da 32): +6px sopra e sotto,
+   non ai lati, dove i bottoni sono attaccati e aree sovrapposte renderebbero
+   il clic ambiguo. */
+.tema-switch button::before { content: ""; position: absolute; inset: -6px 0; }
+@media (hover: hover) {
+	.tema-switch button:not([aria-checked="true"]):hover { background: color-mix(in srgb, var(--p-on-fill) 14%, transparent); }
+}
+.tema-switch button .material-icons { font-size: 18px; }
+.tema-switch button[aria-checked="true"] { color: var(--p-band-cta-text-2); }
+.tema-switch button:focus-visible { outline: 3px solid var(--p-on-fill); outline-offset: 2px; }
+
+/* Cambio tema con macchia d'inchiostro: tema.js mette tema-in-cambio su <html> solo durante il cambio,
+   così le transizioni di pagina non ne sono toccate. Il cerchio (clip-path) lo anima tema.js. */
+html.tema-in-cambio * { view-transition-name: none !important; }
+/* mix-blend-mode normal: il predefinito plus-lighter sommerebbe le due catture invece di coprire la vecchia con la nuova */
+html.tema-in-cambio::view-transition-old(root) { animation: none; z-index: 0; mix-blend-mode: normal; }
+html.tema-in-cambio::view-transition-new(root) { animation: none; z-index: 1; mix-blend-mode: normal; }

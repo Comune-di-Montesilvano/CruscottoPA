@@ -92,6 +92,24 @@ func (s *Server) render(w http.ResponseWriter, status int, name string, data any
 	buf.WriteTo(w)
 }
 
+// renderPlancia: come render, per le pagine della plancia; scrive il tema
+// scelto (cookie) su <html>. Il PC dell'errore è di chi chiama renderPlancia.
+func (s *Server) renderPlancia(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
+	var buf bytes.Buffer
+	if err := s.tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		s.internalError(w, "errore template "+name, err, callerPC())
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Indietro rivalida contatori, pallini e tema (no-store romperebbe la
+	// bfcache). Chi ha già il suo (chat, ticket: no-store) lo tiene.
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	w.WriteHeader(status)
+	w.Write(withTheme(buf.Bytes(), themeFromRequest(r)))
+}
+
 func (s *Server) serverError(w http.ResponseWriter, err error) {
 	// Il record porta il PC di chi chiama serverError: su GlitchTip ogni
 	// punto del codice fa una issue sua invece di un unico «errore interno».

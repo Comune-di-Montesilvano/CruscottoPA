@@ -115,8 +115,8 @@
 	<div class="cal-head">
 		<h2 class="widget-title">{{.Month.Label}}</h2>
 		<span class="cal-nav">
-			<button type="button" hx-get="/partials/calendario?mese={{.Month.Prev}}" hx-target="#widget-calendario" hx-swap="outerHTML" aria-label="Mese precedente">‹</button>
-			<button type="button" hx-get="/partials/calendario?mese={{.Month.Next}}" hx-target="#widget-calendario" hx-swap="outerHTML" aria-label="Mese successivo">›</button>
+			<button type="button" hx-get="/partials/calendario?mese={{.Month.Prev}}" hx-target="#widget-calendario" hx-swap="outerHTML transition:true" data-slide="prev" aria-label="Mese precedente">‹</button>
+			<button type="button" hx-get="/partials/calendario?mese={{.Month.Next}}" hx-target="#widget-calendario" hx-swap="outerHTML transition:true" data-slide="next" aria-label="Mese successivo">›</button>
 		</span>
 	</div>
 	<table class="cal-grid">

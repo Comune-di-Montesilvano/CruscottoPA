@@ -149,10 +149,10 @@
 				if (d.descrizione) form.descrizione.value = d.descrizione;
 				if (d.telefono) form.telefono.value = d.telefono;
 			}
-			dlg.showModal();
+			CPMotion.openDialog(dlg);
 		});
 		dlg.addEventListener("click", function (e) {
-			if (e.target.closest("[data-ticket-close]")) dlg.close();
+			if (e.target.closest("[data-ticket-close]")) CPMotion.closeDialog(dlg);
 		});
 
 		if (form) {
@@ -231,9 +231,9 @@
 		const closeForm = closeDlg.querySelector("[data-close-form]");
 		closeBtn.addEventListener("click", function () {
 			clearErrors(closeDlg);
-			closeDlg.showModal();
+			CPMotion.openDialog(closeDlg);
 		});
-		closeDlg.querySelector("[data-close-cancel]").addEventListener("click", function () { closeDlg.close(); });
+		closeDlg.querySelector("[data-close-cancel]").addEventListener("click", function () { CPMotion.closeDialog(closeDlg); });
 		closeForm.addEventListener("input", function (e) {
 			if (e.target.name) showErr(closeDlg, e.target.name, "");
 		});

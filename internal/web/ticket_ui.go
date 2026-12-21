@@ -109,12 +109,12 @@ func (s *Server) handleTicketList(w http.ResponseWriter, r *http.Request) {
 	v := ticketListView{Version: s.version, Ticket: s.ticketViewFor(r)}
 	req, problem := s.ticketRequester(r)
 	if !s.ticketsEnabled() || problem != "" {
-		s.render(w, http.StatusOK, "ticket_list.html", v)
+		s.renderPlancia(w, r, http.StatusOK, "ticket_list.html", v)
 		return
 	}
 	open, closed, err := s.myTickets(r, req.Email)
 	v.Open, v.Closed, v.OK, v.Down = open, closed, err == nil, err != nil
-	s.render(w, http.StatusOK, "ticket_list.html", v)
+	s.renderPlancia(w, r, http.StatusOK, "ticket_list.html", v)
 }
 
 // ago: quando, in parole («oggi alle 09:30», «ieri», «3 giorni fa»), poi la data.

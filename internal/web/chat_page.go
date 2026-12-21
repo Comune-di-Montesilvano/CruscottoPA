@@ -84,5 +84,5 @@ func (s *Server) handleChatPage(w http.ResponseWriter, r *http.Request) {
 		cv.Open = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("a")))
 		cv.OpenConv, _ = strconv.ParseInt(r.URL.Query().Get("c"), 10, 64)
 	}
-	s.render(w, http.StatusOK, "chat.html", chatPageView{Chat: cv, Version: s.version})
+	s.renderPlancia(w, r, http.StatusOK, "chat.html", chatPageView{Chat: cv, Version: s.version})
 }

@@ -55,7 +55,7 @@
 {{/* Testata delle pagine dei ticket: briciole e titolo sulla banda blu. */}}
 {{define "ticket_hero"}}
 <header class="thero">
-	<div class="thero-bar">{{if .Sub}}<a class="back-btn" href="/ticket"><span class="material-icons" aria-hidden="true">arrow_back</span>I miei ticket</a>{{else}}<a class="back-btn" href="/"><span class="material-icons" aria-hidden="true">arrow_back</span>Torna alla plancia</a>{{end}}</div>
+	<div class="thero-bar">{{if .Sub}}<a class="back-btn" href="/ticket"><span class="material-icons" aria-hidden="true">arrow_back</span>I miei ticket</a>{{else}}<a class="back-btn" href="/"><span class="material-icons" aria-hidden="true">arrow_back</span>Torna alla plancia</a>{{end}}{{template "tema_switch"}}</div>
 	<div class="thero-main">
 		<div>
 			<h1>{{.Title}}</h1>

@@ -113,7 +113,7 @@ func (s *Server) showGuide(w http.ResponseWriter, r *http.Request, g *database.G
 	if len(view.TOC) < 3 {
 		view.TOC = nil // guida corta: l'indice sarebbe solo rumore
 	}
-	s.render(w, http.StatusOK, "guida.html", view)
+	s.renderPlancia(w, r, http.StatusOK, "guida.html", view)
 }
 
 func (s *Server) handleGuidePDF(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +136,7 @@ func (s *Server) handleAdminGuidePDF(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) serveGuidePDF(w http.ResponseWriter, r *http.Request, g *database.Guide, admin bool) {
 	if g == nil || g.Kind != database.GuideKindPDF || !guideMediaRe.MatchString(g.File) || !strings.HasSuffix(g.File, ".pdf") {
-		s.render(w, http.StatusOK, "guida.html", guidaView{Version: s.version, Admin: admin})
+		s.renderPlancia(w, r, http.StatusOK, "guida.html", guidaView{Version: s.version, Admin: admin})
 		return
 	}
 	h := w.Header()
