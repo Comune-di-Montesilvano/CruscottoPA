@@ -77,3 +77,12 @@ func TestThemeMotionTokensAndInkCSS(t *testing.T) {
 		t.Error("plancia.css: inchiostro non limitato a html.tema-in-cambio")
 	}
 }
+
+// Con il pulsante indietro la barra ha tre figli (indietro, marchio, selettore):
+// il marchio resta a destra accanto al selettore, come su main prima del selettore.
+func TestThemeSwitchKeepsBrandRight(t *testing.T) {
+	pl, _ := os.ReadFile("../../web/static/css/plancia.css")
+	if !strings.Contains(string(pl), ".hero-bar .back-btn ~ .brand { margin-left: auto; }") {
+		t.Error("plancia.css: con il pulsante indietro il marchio non resta a destra")
+	}
+}
