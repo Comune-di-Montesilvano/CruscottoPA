@@ -53,6 +53,23 @@ jobs:
           go-version: ${{ steps.go.outputs.version }}
           check-latest: true
 
+      # Node degli script di CI/sicurezza = major dello stage editor del Dockerfile.
+      - name: Versione Node dal Dockerfile
+        id: node
+        run: |
+          major=$(sed -nE 's/^FROM node:([0-9]+)-.*/\1/p' Dockerfile | head -n1)
+          [ -n "$major" ] || { echo "::error::FROM node:<major> non trovato nel Dockerfile"; exit 1; }
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.major }}
+
+      # Funzioni pure degli script dei workflow (toolchain-update, gh-commit...), solo Node built-in.
+      - name: Test script
+        run: node --test scripts/ci/test/ scripts/security/test/
+
       - name: Build
         run: go build ./...
 

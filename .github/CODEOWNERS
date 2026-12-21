@@ -1,0 +1,3 @@
+# Ogni modifica su main passa da PR e merge queue (ruleset di main).
+# Un solo owner oggi: aggiungere altri account man mano che il team cresce.
+* @mirkochipdotcom
