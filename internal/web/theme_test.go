@@ -66,11 +66,10 @@ func cssStrayColors(css string) []string {
 	return out
 }
 
-// cssTokensWithoutDark restituisce i token con un colore scritto a mano fuori
-// dai blocchi del tema scuro che nessun blocco del tema scuro ridefinisce.
-func cssTokensWithoutDark(css string) []string {
+// cssSplitDark separa i blocchi @media (prefers-color-scheme: dark) dal resto:
+// restituisce il CSS senza quei blocchi (e senza commenti) e i loro contenuti.
+func cssSplitDark(css string) (rest string, dark []string) {
 	css = cssComment.ReplaceAllString(css, "")
-	var dark strings.Builder
 	for {
 		i := strings.Index(css, cssDarkMedia)
 		if i < 0 {
@@ -87,11 +86,18 @@ func cssTokensWithoutDark(css string) []string {
 				}
 			}
 		}
-		dark.WriteString(css[open:end])
+		dark = append(dark, css[open+1:end])
 		css = css[:i] + css[min(end+1, len(css)):]
 	}
+	return css, dark
+}
+
+// cssTokensWithoutDark restituisce i token con un colore scritto a mano fuori
+// dai blocchi del tema scuro che nessun blocco del tema scuro ridefinisce.
+func cssTokensWithoutDark(css string) []string {
+	css, darkBlocks := cssSplitDark(css)
 	inDark := map[string]bool{}
-	for _, m := range cssTokenDef.FindAllStringSubmatch(dark.String(), -1) {
+	for _, m := range cssTokenDef.FindAllStringSubmatch(strings.Join(darkBlocks, "\n"), -1) {
 		inDark[m[1]] = true
 	}
 	var out []string
@@ -103,6 +109,92 @@ func cssTokensWithoutDark(css string) []string {
 		}
 	}
 	return out
+}
+
+// cssTokensWithoutLightDark restituisce i token con un colore scritto a mano
+// fuori da light-dark(): ogni token di colore porta i due valori, chiaro e scuro,
+// e color-scheme (da data-tema sull'<html>) sceglie quale usare.
+func cssTokensWithoutLightDark(css string) []string {
+	css = cssComment.ReplaceAllString(css, "")
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range cssTokenDef.FindAllStringSubmatch(css, -1) {
+		if cssHasColor(cssStripLightDark(m[2])) && !seen[m[1]] {
+			seen[m[1]] = true
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+// cssStripLightDark toglie da un valore le chiamate light-dark(…), parentesi annidate comprese.
+func cssStripLightDark(v string) string {
+	for {
+		i := strings.Index(v, "light-dark(")
+		if i < 0 {
+			return v
+		}
+		j, depth := i+len("light-dark"), 0
+		for ; j < len(v); j++ {
+			if v[j] == '(' {
+				depth++
+			} else if v[j] == ')' {
+				if depth--; depth == 0 {
+					break
+				}
+			}
+		}
+		v = v[:i] + v[min(j+1, len(v)):]
+	}
+}
+
+// cssDarkMediaProblems: nei file con light-dark() un @media (prefers-color-scheme: dark)
+// serve solo al tema automatico per regole che non sono colori (es. quale logo mostrare):
+// ogni selettore sotto :root:not([data-tema=chiaro]), nessun token, nessun colore scritto a mano.
+func cssDarkMediaProblems(css string) []string {
+	_, dark := cssSplitDark(css)
+	var out []string
+	for _, block := range dark {
+		for _, m := range cssRule.FindAllStringSubmatch(block, -1) {
+			sel := strings.TrimSpace(m[0][:strings.Index(m[0], "{")])
+			for _, one := range strings.Split(sel, ",") {
+				if !strings.HasPrefix(strings.TrimSpace(one), ":root:not([data-tema=chiaro]) ") {
+					out = append(out, "selettore fuori da :root:not([data-tema=chiaro]): "+strings.TrimSpace(one))
+				}
+			}
+			if cssTokenDef.MatchString(m[1]) || cssHasColor(m[1]) {
+				out = append(out, "colore o token nel @media scuro: "+strings.TrimSpace(m[1]))
+			}
+		}
+	}
+	return out
+}
+
+func TestCSSTokensWithoutLightDarkHelper(t *testing.T) {
+	for css, want := range map[string]int{
+		":root{--a:light-dark(#fff,#111)}":                                               0,
+		":root{--a:#fff}":                                                                1,
+		":root{--s:0 1px light-dark(rgba(0,0,0,.1),rgba(0,0,0,.5))}":                     0,
+		":root{--gutter:2rem;--a:var(--b)}":                                              0,
+		":root{--s:0 1px light-dark(#000,#111), 0 2px #222}":                             1,
+		":root{--f:light-dark(color-mix(in srgb, var(--r) 45%, transparent), var(--r))}": 0,
+	} {
+		if got := cssTokensWithoutLightDark(css); len(got) != want {
+			t.Errorf("cssTokensWithoutLightDark(%q) = %q, attesi %d", css, got, want)
+		}
+	}
+	const dark = "@media (prefers-color-scheme: dark)"
+	for css, want := range map[string]int{
+		dark + "{:root:not([data-tema=chiaro]) .logo-dark{display:inline}}": 0,
+		dark + "{:root{--a:#111}}":                              2,
+		dark + "{.x{display:none}}":                             1,
+		dark + "{:root:not([data-tema=chiaro]) .x{color:#fff}}": 1,
+		".x{color:var(--a)}":                                    0,
+	} {
+		if got := cssDarkMediaProblems(css); len(got) != want {
+			t.Errorf("cssDarkMediaProblems(%q) = %q, attesi %d", css, got, want)
+		}
+	}
 }
 
 func TestCSSStrayColorsHelper(t *testing.T) {
@@ -138,10 +230,10 @@ func TestThemeCSS(t *testing.T) {
 		file      string
 		darkBlock bool
 	}{
-		{"../../web/static/css/app.css", true},
+		{"../../web/static/css/app.css", false},   // light-dark(): color-scheme sceglie il valore
 		{"../../web/static/css/admin.css", false}, // solo token condivisi di app.css
-		{"../../web/static/css/plancia.css", true},
-		{"../../web/editor/src/editor.css", true},
+		{"../../web/static/css/plancia.css", false},
+		{"../../web/editor/src/editor.css", true}, // solo admin, resta col suo @media
 	} {
 		b, err := os.ReadFile(c.file)
 		if err != nil {
@@ -159,6 +251,11 @@ func TestThemeCSS(t *testing.T) {
 	if !strings.Contains(string(b), "color-scheme: light dark") {
 		t.Error("app.css: manca color-scheme: light dark (scrollbar, campi e dialog nativi)")
 	}
+	for _, want := range []string{":root[data-tema=chiaro] { color-scheme: light; }", ":root[data-tema=scuro] { color-scheme: dark; }"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("app.css: manca %s (tema scelto in plancia)", want)
+		}
+	}
 }
 
 func TestThemeTemplates(t *testing.T) {
@@ -172,10 +269,40 @@ func TestThemeTemplates(t *testing.T) {
 			t.Errorf("plancia: manca %s", want)
 		}
 	}
-	const darkLogo = `<source srcset="/static/img/logo-on-dark.svg" media="(prefers-color-scheme: dark)">`
-	for _, url := range []string{"/", "/avvisi", "/admin/login"} {
-		if body := do(t, s, "GET", url, nil, nil, nil).Body.String(); !strings.Contains(body, darkLogo) {
-			t.Errorf("%s: il logo CruscottoPA non ha la versione scura", url)
+	// Logo CruscottoPA: due <img> scelte dal CSS secondo il tema effettivo
+	// (una <source media=…> seguirebbe solo il sistema, non la scelta in plancia).
+	for url, class := range map[string]string{"/": "foot-mark", "/avvisi": "foot-mark", "/admin/login": "login-mark"} {
+		body := do(t, s, "GET", url, nil, nil, nil).Body.String()
+		if strings.Contains(body, "<source") || strings.Contains(body, "<picture") {
+			t.Errorf("%s: il logo non deve più usare <picture>/<source media=…>", url)
+		}
+		for _, want := range []string{
+			`<img class="` + class + ` logo-light" src="/static/img/logo-on-light.svg" alt="">`,
+			`<img class="` + class + ` logo-dark" src="/static/img/logo-on-dark.svg" alt="">`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: manca %s", url, want)
+			}
+		}
+	}
+	app, _ := os.ReadFile("../../web/static/css/app.css")
+	appCSS, darkBlocks := cssSplitDark(string(app))
+	for _, want := range []string{
+		".logo-dark { display: none; }",
+		":root[data-tema=scuro] .logo-light { display: none; }",
+		":root[data-tema=scuro] .logo-dark { display: inline; }",
+	} {
+		if !strings.Contains(appCSS, want) {
+			t.Errorf("app.css: manca %s", want)
+		}
+	}
+	dark := strings.Join(darkBlocks, "\n")
+	for _, want := range []string{
+		":root:not([data-tema=chiaro]) .logo-light { display: none; }",
+		":root:not([data-tema=chiaro]) .logo-dark { display: inline; }",
+	} {
+		if !strings.Contains(dark, want) {
+			t.Errorf("app.css: manca nel @media scuro (tema automatico) %s", want)
 		}
 	}
 	files, _ := filepath.Glob("../../web/templates/*.html")
@@ -237,12 +364,21 @@ func TestCSSTokensWithoutDarkHelper(t *testing.T) {
 
 // Ogni token di colore del tema chiaro ha il suo valore scuro: un token senza
 // override resterebbe chiaro al buio senza che il test sui colori se ne accorga.
+// app.css e plancia.css: light-dark(), così auto/chiaro/scuro li decide color-scheme
+// e un cambio di tema di Windows a pagina aperta si vede subito; nessun @media di colore.
 func TestThemeTokensHaveDark(t *testing.T) {
-	for _, f := range []string{"../../web/static/css/app.css", "../../web/static/css/plancia.css", "../../web/editor/src/editor.css"} {
+	for _, f := range []string{"../../web/static/css/app.css", "../../web/static/css/plancia.css"} {
 		b, _ := os.ReadFile(f)
-		if m := cssTokensWithoutDark(string(b)); len(m) > 0 {
-			t.Errorf("%s: token di colore senza valore scuro: %v", f, m)
+		if m := cssTokensWithoutLightDark(string(b)); len(m) > 0 {
+			t.Errorf("%s: token di colore senza light-dark(): %v", f, m)
 		}
+		if m := cssDarkMediaProblems(string(b)); len(m) > 0 {
+			t.Errorf("%s: @media (prefers-color-scheme: dark) con colori:\n%s", f, strings.Join(m, "\n"))
+		}
+	}
+	b, _ := os.ReadFile("../../web/editor/src/editor.css")
+	if m := cssTokensWithoutDark(string(b)); len(m) > 0 {
+		t.Errorf("editor.css: token di colore senza valore scuro: %v", m)
 	}
 }
 
@@ -263,8 +399,8 @@ func TestThemeFocusAndBackdrop(t *testing.T) {
 		}
 	}
 	// ::backdrop non eredita dalla pagina nei motori meno recenti: i suoi token stanno su ::backdrop.
-	if strings.Count(css, "::backdrop { --p-backdrop:") != 2 {
-		t.Error("plancia.css: token del backdrop su ::backdrop, chiaro e scuro")
+	if strings.Count(css, "::backdrop { --p-backdrop:") != 1 || !strings.Contains(css, "::backdrop { --p-backdrop: light-dark(") {
+		t.Error("plancia.css: token del backdrop su ::backdrop, una volta sola con light-dark()")
 	}
 	if strings.Contains(css, "--p-on-blue") {
 		t.Error("plancia.css: --p-on-blue rinominato in --p-on-fill (vale anche per i fondi rossi e verdi)")

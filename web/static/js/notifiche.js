@@ -43,8 +43,8 @@
 		});
 		const badge = document.querySelector('[data-badge="notifiche"]');
 		if (badge) {
-			badge.classList.add("earned");
 			badge.dataset.hint = badge.title;
+			CPMotion.earnBadge(badge); // pop la prima volta
 		}
 	}
 
@@ -89,11 +89,11 @@
 		const d = Notification.permission === "denied" ? blocked : ask;
 		if (!d) return;
 		if (document.querySelector("dialog[open]")) { setTimeout(maybeAsk, 3000); return; } // prima l'avviso urgente
-		d.showModal();
+		CPMotion.openDialog(d);
 	}
 	if (ask) {
 		ask.querySelector("[data-notify-yes]").addEventListener("click", async () => {
-			ask.close();
+			CPMotion.closeDialog(ask);
 			const p = await Notification.requestPermission();
 			if (p === "granted") await subscribe().catch(() => {});
 			else notNow();
@@ -112,7 +112,7 @@
 	document.addEventListener("click", async (e) => {
 		if (!supported || !e.target.closest?.('[data-notify-off], [data-chat-notify], [data-badge="notifiche"]:not(.earned)')) return;
 		if (Notification.permission === "denied") {
-			if (blocked && !blocked.open) blocked.showModal();
+			if (blocked && !blocked.open) CPMotion.openDialog(blocked);
 			return;
 		}
 		const p = await Notification.requestPermission();
@@ -131,7 +131,7 @@
 
 	for (const d of [ask, blocked]) {
 		if (!d) continue;
-		d.querySelector("[data-notify-no]").addEventListener("click", () => { notNow(); d.close(); });
+		d.querySelector("[data-notify-no]").addEventListener("click", () => { notNow(); CPMotion.closeDialog(d); });
 		d.addEventListener("cancel", notNow); // Esc = "Non ora"
 	}
 

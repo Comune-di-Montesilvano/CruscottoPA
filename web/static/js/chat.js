@@ -265,7 +265,7 @@
 	}, POLL_MS);
 
 	function openPanel(who) {
-		if (dialog && !dialog.open) dialog.showModal();
+		if (dialog && !dialog.open) CPMotion.openDialog(dialog);
 		loadList();
 		if (who) openWith(who);
 		else if (!current) { show("list"); search.focus(); }
@@ -439,22 +439,30 @@
 		if (d.ok) renderThread(d, true);
 	});
 
-	if (blockBtn) blockBtn.addEventListener("click", async () => {
+	async function setBlocked(on) {
 		if (!current) return;
-		const on = !current.bloccato;
-		if (on && !confirm("Bloccare " + current.nome + "? Non riceverai più i suoi messaggi e non lo saprà.")) return;
 		const d = await api("POST", "/chat/blocchi", { utente: current.con, blocca: on ? "1" : "0" });
 		if (!d.ok) { say(errText(d.errore)); return; }
 		current.bloccato = on;
 		blockBtn.textContent = on ? "Sblocca" : "Blocca";
 		blockedNote.hidden = !on;
 		say(on ? "Collega bloccato." : "Collega sbloccato.");
+	}
+	// Bloccare chiede conferma a due clic (con pausa: un doppio clic non blocca).
+	if (blockBtn) blockBtn.addEventListener("click", () => {
+		if (!current) return;
+		if (current.bloccato) { setBlocked(false); return; }
+		CPMotion.armConfirm(blockBtn, {
+			question: "Bloccare " + current.nome + "?",
+			warning: "Non riceverai più i suoi messaggi e non lo saprà.",
+			onConfirm: () => setBlocked(true),
+		});
 	});
 
 	$("[data-chat-back]").addEventListener("click", () => show("list"));
 	const close = $("[data-chat-close]");
 	close.addEventListener("click", () => {
-		if (dialog) dialog.close(); else location.href = "/";
+		if (dialog) CPMotion.closeDialog(dialog); else location.href = "/";
 	});
 
 	// Accesso con la password di Windows (lo username è quello riconosciuto).
@@ -507,7 +515,7 @@
 			setTimeout(() => { toast.hidden = false; }, 1200);
 			try { localStorage.setItem(TOAST_KEY, today); localStorage.setItem(INTRO_KEY, "1"); } catch (_) { /* nulla */ }
 		}
-		toast.addEventListener("click", (e) => { if (e.target.closest("[data-chat-toast-close]")) toast.hidden = true; });
+		toast.addEventListener("click", (e) => { if (e.target.closest("[data-chat-toast-close]")) CPMotion.leave(toast); });
 	}
 
 	// «Mostra quando sono in chat»: chi lo nasconde non vede quello degli altri.

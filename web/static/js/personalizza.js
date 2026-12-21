@@ -55,9 +55,13 @@
 		if (failed) return;
 		failed = true;
 		say("Non è stato possibile salvare. Ricarico la pagina.");
-		window.alert("Non è stato possibile salvare la modifica. La pagina si ricarica con l'ultimo ordine salvato.");
 		store((s) => s.setItem(KEY, "1"));
-		location.reload();
+		// Non blocca: la pagina si ricarica dopo ~3 s o alla chiusura del messaggio
+		// (non se un altro messaggio lo scalza dalla pila: lì aspetta i 3 s).
+		let reloaded = false;
+		const reload = () => { if (!reloaded) { reloaded = true; location.reload(); } };
+		CPMotion.toast("Non è stato possibile salvare la modifica. La pagina si ricarica con l'ultimo ordine salvato.", { kind: "error", onClose: (why) => { if (why !== "evicted") reload(); } });
+		setTimeout(reload, 3000);
 	}
 
 	function pinnedIds() {
@@ -186,11 +190,13 @@
 		if (e.target.closest("[data-personalizza-toggle]")) {
 			if (editing()) exit(); else enter();
 		} else if (e.target.closest("[data-personalizza-reset]")) {
-			if (!window.confirm("Togliere i preferiti fissati e tornare all'ordine iniziale degli applicativi?")) return;
-			post("/ordine/ripristina", []).then(() => {
-				if (failed) return;
-				store((s) => s.setItem(KEY, "1"));
-				location.reload();
+			CPMotion.armConfirm(e.target.closest("[data-personalizza-reset]"), {
+				question: "Togliere i preferiti fissati e tornare all'ordine iniziale degli applicativi?",
+				onConfirm: () => post("/ordine/ripristina", []).then(() => {
+					if (failed) return;
+					store((s) => s.setItem(KEY, "1"));
+					location.reload();
+				}),
 			});
 		}
 	});
@@ -252,10 +258,18 @@
 		d.ph.replaceWith(d.el);
 		d.el.classList.remove("dragging");
 		restoreStyle(d);
+		settle(d.el);
 		// Rilasciato al suo posto: niente salvataggio (l'ordine admin resta,
 		// un automatico non diventa fissato).
 		if (items(d.box).indexOf(d.el) === d.from) return;
 		save(d.box, d.el);
+	}
+	// Rilasciata: la tile si assesta a molla (classe tolta a fine animazione).
+	function settle(el) {
+		el.classList.add("settle");
+		const done = () => el.classList.remove("settle");
+		el.addEventListener("animationend", done, { once: true });
+		setTimeout(done, 400);
 	}
 	function cancel() {
 		if (!drag) return;

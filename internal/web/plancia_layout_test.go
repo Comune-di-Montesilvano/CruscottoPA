@@ -300,7 +300,7 @@ func TestNotifyOffAlert(t *testing.T) {
 		t.Error("la pulsazione non deve spegnersi con prefers-reduced-motion")
 	}
 	js, _ := os.ReadFile("../../web/static/js/notifiche.js")
-	for _, want := range []string{`querySelector("[data-notify-off]")`, "function refreshOff()", "blocked.showModal()", `permissions.query({ name: "notifications" })`} {
+	for _, want := range []string{`querySelector("[data-notify-off]")`, "function refreshOff()", "CPMotion.openDialog(blocked)", `permissions.query({ name: "notifications" })`} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("notifiche.js: manca %q", want)
 		}
