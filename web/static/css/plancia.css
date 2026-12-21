@@ -9,9 +9,9 @@ body.plancia {
 	/* fasce blu (testata, pagine secondarie, Assistenza) e loro bottoni bianchi; --p-on-fill = testo sui fondi pieni (blu, rosso, verde) */
 	--p-band-1: light-dark(#0b3a7e, #0a2350); --p-band-2: light-dark(#1565c0, #0f3a78); --p-band-3: light-dark(#1e88e5, #16509a); --p-on-fill: light-dark(#fff, #fff);
 	--p-band-cta-bg: light-dark(#fff, #e6edf8); --p-band-cta-hover: light-dark(#eff6ff, #d4e0f2); --p-band-cta-text: light-dark(#1565c0, #0f3a78); --p-band-cta-text-2: light-dark(#0b3a7e, #0a2350);
-	--p-page: light-dark(#f4f6fa, #0f1420); --p-text: light-dark(#101828, #e8ecf3); --p-text-2: light-dark(#344054, #c3cbd8); --p-text-3: light-dark(#667085, #98a3b5); --p-text-4: light-dark(#98a2b3, #7a879b);
-	--p-surface: light-dark(#fff, #171e2c); --p-surface-2: light-dark(#f2f4f7, #1f2838); --p-badge-bg: light-dark(#eef1f5, #232c3c);
-	--p-line: light-dark(#e4e7ec, #2a3446); --p-line-2: light-dark(#d0d5dd, #3a4558); --p-field-line: light-dark(#c5ccd6, #3a465b); --p-field-bg: light-dark(#fff, #111827);
+	--p-page: var(--p-elev-0); --p-text: light-dark(#101828, #e8ecf3); --p-text-2: light-dark(#344054, #c3cbd8); --p-text-3: light-dark(#667085, #98a3b5); --p-text-4: light-dark(#98a2b3, #7a879b);
+	--p-surface: var(--p-elev-1); --p-surface-2: light-dark(#f2f4f7, #1f2838); --p-badge-bg: light-dark(#eef1f5, #232c3c);
+	--p-line: light-dark(#e4e7ec, #2a3446); --p-line-2: light-dark(#d0d5dd, #3a4558); --p-field-line: light-dark(#c5ccd6, #7d8ca5); --p-field-bg: light-dark(#fff, #111827);
 	--p-shadow: 0 1px 2px light-dark(rgba(16, 24, 40, .06), rgba(0, 0, 0, .4)), 0 1px 3px light-dark(rgba(16, 24, 40, .08), transparent), 0 0 0 1px light-dark(transparent, #232c3c);
 	--p-shadow-c: light-dark(#101828, #000); --p-shadow-deep: light-dark(#000, #000);
 	--p-hover-bg: light-dark(#eff6ff, #1c2b47); --p-active-bg: light-dark(#eff4ff, #1f3050); --p-blue-soft: light-dark(#e8f0fe, #1c2b47); --p-badge-earned: light-dark(#e3eefc, #1c2b47); --p-blue-ring: light-dark(#dbeafe, #22355a); --p-blue-edge: light-dark(#d1e0ff, #2a4270);
@@ -22,6 +22,8 @@ body.plancia {
 	--p-amber-text: light-dark(#b54708, #fdb022); --p-maint-text: light-dark(#93370d, #fec84b); --p-star: light-dark(#f5a524, #f5a524); --p-hot: light-dark(#e8590c, #ff8a4c);
 	--p-together-text: light-dark(#cfe0f7, #cfe0f7); --p-milestone: light-dark(#fff3c4, #fff3c4); --p-milestone-line: light-dark(#8a6d1f, #8a6d1f);
 	/* tile: pastello = colore dell'app al 15% su --tile-base; riquadro icona sempre chiaro */
+	/* Rilievo: più in alto = più illuminato (0 pagina, 1 tile/widget, 2 tendine/popover/tile aperta, 3 dialog, 4 toast). In chiaro 1-4 = bianco e il bordo alto è trasparente. */
+	--p-elev-0: light-dark(#f4f6fa, #0f1420); --p-elev-1: light-dark(#fff, #171e2c); --p-elev-2: light-dark(#fff, #1f2838); --p-elev-3: light-dark(#fff, #273247); --p-elev-4: light-dark(#fff, #2b384e); --p-elev-edge: light-dark(transparent, #44546e); --p-elev-edge-b: light-dark(var(--p-line), #44546e);
 	--tile-base: light-dark(#fff, #1c2333); --p-icon-box: light-dark(rgba(255, 255, 255, .82), #fff);
 	background: var(--p-page); color: var(--p-text);
 	/* Rientro laterale comune: su schermi larghi allinea testata, ricerca e avvisi alla griglia (.layout, max 1500px). */
@@ -97,7 +99,7 @@ body.plancia {
 /* Ricerca a tendina: risultati raggruppati sopra la pagina. */
 .search-wrap { position: relative; z-index: 2; margin: -1.6rem var(--p-gutter) 0; }
 .search-wrap:has(.search-results:not([hidden])) { z-index: 25; }
-.search-results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--p-surface); border-radius: 14px; box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 25%, transparent); padding: .4rem; max-height: min(70vh, 520px); overflow-y: auto; }
+.search-results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--p-elev-2); border-radius: 14px; box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 25%, transparent), inset 0 1px 0 var(--p-elev-edge); padding: .4rem; max-height: min(70vh, 520px); overflow-y: auto; }
 .search-group { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--p-text-3); padding: .55rem .7rem .25rem; }
 .search-option { display: flex; align-items: center; gap: .75rem; padding: .5rem .7rem; border-radius: 10px; color: var(--p-text); text-decoration: none; }
 .search-option.active { background: var(--p-active-bg); }
@@ -252,7 +254,7 @@ body.plancia:has(.tile.open, .news-expand[open])::before { opacity: 1; visibilit
 .avvisi-list { max-width: 960px; margin: 1.5rem auto; padding: 0 2rem; }
 
 /* ── Urgenti a tutto schermo ──────────────────────────── */
-dialog.urgent { border: 0; background: var(--p-surface); padding: 0; border-radius: 16px; width: min(620px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 45%, transparent); color: var(--p-text); }
+dialog.urgent { border: 0; background: var(--p-elev-3); padding: 0; border-radius: 16px; width: min(620px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 45%, transparent), inset 0 1px 0 var(--p-elev-edge); color: var(--p-text); }
 dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .urgent-head { background: var(--p-red-solid); color: var(--p-on-fill); padding: 1.1rem 1.4rem; display: flex; gap: .8rem; align-items: center; }
 .urgent-badge { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; background: color-mix(in srgb, var(--p-on-fill) 18%, transparent); padding: .25rem .55rem; border-radius: 4px; font-weight: 700; }
@@ -284,7 +286,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .tile-card { position: relative; flex: 1; display: flex; flex-direction: column; border-radius: 18px; background: inherit; }
 .tile-card > .tile-main { flex: 1; }
 .tile.open { z-index: 30; }
-.tile.open .tile-card { position: absolute; top: 0; left: 0; right: 0; min-height: 100%; box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 32%, transparent); }
+.tile.open .tile-card { position: absolute; top: 0; left: 0; right: 0; min-height: 100%; background: color-mix(in srgb, var(--c) 15%, var(--p-elev-2)); box-shadow: 0 22px 48px color-mix(in srgb, var(--p-shadow-c) 32%, transparent), inset 0 1px 0 var(--p-elev-edge); }
 .tile-main { display: flex; align-items: center; gap: .85rem; padding: 1rem; text-decoration: none; color: var(--p-text); border-radius: 18px; }
 .tile-main:focus-visible { outline: 3px solid var(--p-focus); outline-offset: 2px; }
 .tile-icon { width: 50px; height: 50px; border-radius: 14px; background: var(--p-icon-box); display: grid; place-items: center; flex-shrink: 0; overflow: hidden; }
@@ -351,7 +353,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .guides li a:hover { color: var(--p-blue-2); }
 
 /* Popover dei giorni del calendario (posizionati da dashboard.js). */
-.pop { position: fixed; inset: auto; margin: 0; width: 240px; background: var(--p-surface); color: var(--p-text); border: 1px solid var(--p-line); border-radius: 12px; box-shadow: 0 14px 34px color-mix(in srgb, var(--p-shadow-c) 20%, transparent); padding: .7rem .85rem; font-size: .82rem; text-align: left; }
+.pop { position: fixed; inset: auto; margin: 0; width: 240px; background: var(--p-elev-2); color: var(--p-text); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 12px; box-shadow: 0 14px 34px color-mix(in srgb, var(--p-shadow-c) 20%, transparent); padding: .7rem .85rem; font-size: .82rem; text-align: left; }
 .pop-title { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--p-text-3); margin-bottom: .3rem; }
 .pop ul { list-style: none; margin: 0; padding: 0; }
 .pop li { padding: .2rem 0; }
@@ -384,7 +386,7 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 .foot-link:hover { color: var(--p-blue-2); text-decoration: underline; }
 
 /* Popup di primo accesso per le notifiche */
-dialog.notify-ask { border: 0; background: var(--p-surface); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(440px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent); color: var(--p-text); }
+dialog.notify-ask { border: 0; background: var(--p-elev-3); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(440px, 92vw); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent), inset 0 1px 0 var(--p-elev-edge); color: var(--p-text); }
 dialog.notify-ask::backdrop { background: var(--p-backdrop); }
 dialog.notify-ask h2 { margin: 0 0 .5rem; font-size: 1.15rem; text-transform: none; letter-spacing: normal; color: var(--p-text); }
 dialog.notify-ask p { margin: 0 0 1rem; color: var(--p-text-2); line-height: 1.5; }
@@ -443,7 +445,7 @@ dialog.notify-blocked { width: min(600px, 94vw); max-height: 90vh; overflow-y: a
 }
 
 /* Ticket: dialog «Apri un ticket». */
-dialog.ticket { border: 0; background: var(--p-surface); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent); color: var(--p-text); }
+dialog.ticket { border: 0; background: var(--p-elev-3); border-radius: 16px; padding: 1.3rem 1.4rem; width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent), inset 0 1px 0 var(--p-elev-edge); color: var(--p-text); }
 dialog.ticket::backdrop { background: var(--p-backdrop); }
 dialog.ticket h2 { margin: 0 0 .8rem; font-size: 1.15rem; text-transform: none; letter-spacing: normal; color: var(--p-text); }
 dialog.ticket label { display: block; margin: .7rem 0 .2rem; font-weight: 600; }
@@ -657,7 +659,7 @@ dialog.ticket-close p { margin: 0 0 .4rem; color: var(--p-text-2); line-height: 
 .chat-notify-ask[hidden] { display: none; }
 .chat-notify-ask .material-icons { font-size: 1.1rem; color: var(--p-red-text); }
 .chat-notify-ask button { margin-left: auto; flex: none; border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-blue-2); border-radius: 999px; padding: .2rem .65rem; font: inherit; font-weight: 600; cursor: pointer; }
-.chat-toast { display: flex; align-items: flex-start; gap: .7rem; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--p-surface); color: var(--p-text); border: 1px solid var(--p-line); border-radius: 14px; box-shadow: var(--p-shadow); animation: chat-toast-in .25s ease-out; }
+.chat-toast { display: flex; align-items: flex-start; gap: .7rem; margin: 0 0 1rem; padding: .9rem 1rem; background: var(--p-elev-4); color: var(--p-text); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 14px; box-shadow: var(--p-shadow); animation: chat-toast-in .25s ease-out; }
 .chat-toast[hidden] { display: none; }
 .chat-toast-icon { color: var(--p-blue-2); }
 .chat-toast-body { min-width: 0; }
@@ -670,7 +672,7 @@ dialog.ticket-close p { margin: 0 0 .4rem; color: var(--p-text-2); line-height: 
 @media (prefers-reduced-motion: reduce) { .chat-toast { animation: none; } }
 .chat-visibility { display: flex; align-items: center; gap: .35rem; font-size: .78rem; color: var(--p-text-3); margin-bottom: .4rem; cursor: pointer; }
 
-dialog.chat { border: 0; padding: 0; background: var(--p-surface); color: var(--p-text); border-radius: 16px; width: min(880px, 96vw); height: min(640px, 92vh); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent); overflow: hidden; }
+dialog.chat { border: 0; padding: 0; background: var(--p-elev-3); color: var(--p-text); border-radius: 16px; width: min(880px, 96vw); height: min(640px, 92vh); box-shadow: 0 30px 80px color-mix(in srgb, var(--p-shadow-deep) 35%, transparent), inset 0 1px 0 var(--p-elev-edge); overflow: hidden; }
 dialog.chat::backdrop { background: var(--p-backdrop); }
 dialog.chat[open] { display: flex; }
 .chat-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; }
@@ -752,7 +754,7 @@ dialog.chat[open] { display: flex; }
 .chat-logout:hover, .chat-logout:focus-visible { color: var(--p-text-2); text-decoration: underline; }
 .chat-emoji-btn { border: 0; background: none; color: var(--p-text-3); cursor: pointer; padding: .2rem; border-radius: 50%; display: inline-grid; place-items: center; }
 .chat-emoji-btn:hover, .chat-emoji-btn[aria-expanded="true"] { background: var(--p-hover-bg); color: var(--p-blue-2); }
-.chat-emoji { position: absolute; left: 1rem; bottom: calc(100% - .4rem); z-index: 2; width: min(20.5rem, calc(100% - 2rem)); display: grid; gap: .3rem; padding: .4rem; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 12px; box-shadow: var(--p-shadow); }
+.chat-emoji { position: absolute; left: 1rem; bottom: calc(100% - .4rem); z-index: 2; width: min(20.5rem, calc(100% - 2rem)); display: grid; gap: .3rem; padding: .4rem; background: var(--p-elev-2); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-radius: 12px; box-shadow: var(--p-shadow); }
 .chat-emoji-tabs { display: flex; gap: .1rem; border-bottom: 1px solid var(--p-line); padding-bottom: .3rem; }
 .chat-emoji-tab { flex: 1; border: 0; background: none; font-size: 1.1rem; line-height: 1; padding: .3rem 0; border-radius: 8px; cursor: pointer; opacity: .6; }
 .chat-emoji-tab:hover, .chat-emoji-tab:focus-visible { background: var(--p-hover-bg); opacity: 1; }
