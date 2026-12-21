@@ -42,6 +42,11 @@ jobs:
           [ -n "$v" ] || { echo "::error::FROM golang:<X.Y> non trovato nel Dockerfile"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
+      # Note di rilascio della versione in publiccode.yml (docs/releases/vX.Y.Z.md): senza,
+      # il tag non diventerebbe una release (release.yml le richiede).
+      - name: Note di rilascio
+        run: bash scripts/release-notes.sh check-publiccode
+
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
