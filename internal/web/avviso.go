@@ -38,5 +38,5 @@ func (s *Server) handleAvviso(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	s.render(w, http.StatusOK, "avviso.html", view)
+	s.renderPlancia(w, r, http.StatusOK, "avviso.html", view)
 }

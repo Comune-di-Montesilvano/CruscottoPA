@@ -24,7 +24,7 @@ func (s *Server) handleTicketPage(w http.ResponseWriter, r *http.Request) {
 	v := ticketPageView{Version: s.version, Fallback: s.cfg.OTRS.FallbackEmail}
 	req, problem := s.ticketRequester(r)
 	if !s.ticketsEnabled() || problem != "" {
-		s.render(w, http.StatusOK, "ticket.html", v)
+		s.renderPlancia(w, r, http.StatusOK, "ticket.html", v)
 		return
 	}
 	id := r.PathValue("id")
@@ -37,7 +37,7 @@ func (s *Server) handleTicketPage(w http.ResponseWriter, r *http.Request) {
 		if !errors.Is(err, otrs.ErrNotYours) && !errors.Is(err, otrs.ErrOTRS) {
 			slog.Warn("ticket: lettura", "err", err)
 		}
-		s.render(w, http.StatusOK, "ticket.html", v)
+		s.renderPlancia(w, r, http.StatusOK, "ticket.html", v)
 		return
 	}
 	// Visto fino all'ultimo messaggio mostrato (non "adesso": la pagina può
@@ -52,7 +52,7 @@ func (s *Server) handleTicketPage(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("ticket: visto", "err", err)
 	}
 	v.Ticket, v.OK, v.Requester = t, true, req
-	s.render(w, http.StatusOK, "ticket.html", v)
+	s.renderPlancia(w, r, http.StatusOK, "ticket.html", v)
 }
 
 // attachmentHeaders: immagini in sandbox, PDF come le guide, il resto solo
