@@ -1,0 +1,197 @@
+name: Sicurezza
+# Controlli di sicurezza a ogni PR, nella merge queue di main e su push su main, più un
+# giro giornaliero (nuovi advisory su dipendenze invariate). I nomi dei job sono stabili:
+# diventeranno required check del ruleset di main (anche l'auto-merge di Dependabot li
+# aspetterà).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Merge queue di main: i check girano sulla PR già unita a main prima del merge.
+  merge_group:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Dipendenze aggiunte o aggiornate dalla PR con advisory high/critical (gomod, npm
+  # dell'editor, Actions). Solo sulle PR: in merge queue e su push il job risulta saltato,
+  # che per un required check vale verde.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  # Vulnerabilità Go raggiungibili dal codice (moduli e libreria standard), con il Go che
+  # compila l'immagine. govulncheck a versione fissa nel modulo tools/ (tools/go.mod,
+  # direttiva `tool`): lo aggiorna Dependabot gomod.
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Stessa regola di test.yml: Go = FROM golang:X.Y del Dockerfile, ultima patch.
+      - name: Versione Go dal Dockerfile
+        id: go
+        run: |
+          v=$(sed -nE 's/^FROM golang:([0-9]+\.[0-9]+)-.*/\1/p' Dockerfile | head -n1)
+          [ -n "$v" ] || { echo "::error::FROM golang:<X.Y> non trovato nel Dockerfile"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          check-latest: true
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+
+      - name: govulncheck
+        working-directory: tools
+        run: go tool govulncheck -C .. ./...
+
+  # CVE nei lockfile (go.sum, pnpm-lock dell'editor), segreti committati e misconfig di
+  # Dockerfile/compose. Assoluto anche sulle PR (gate differenziale: fase successiva).
+  trivy-fs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Trivy si installa da qui: lo install.sh usato da setup-trivy scarica da
+      # get.trivy.dev, che dal 2026-11-03 non risolve più (NXDOMAIN). Binario
+      # dalle release GitHub con SHA256 fissato: per aggiornarlo cambiare
+      # versione e hash (dal file trivy_<ver>_checksums.txt della release),
+      # anche nel job trivy-image e in release.yml.
+      - name: Install Trivy
+        env:
+          TRIVY_VERSION: 0.76.1
+          TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+        run: |
+          curl -fsSL -o /tmp/trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Trivy filesystem (vuln + secret + misconfig)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: sarif
+          output: trivy-fs.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          # Senza, con format sarif l'action ignora `severity` ed exit-code scatta su tutto.
+          limit-severities-for-sarif: true
+          trivyignores: ${{ github.workspace }}/.trivyignore
+
+      - name: Upload SARIF
+        if: always() && hashFiles('trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+  # L'immagine di release.yml, buildata dal codice (nessun push) e scansionata prima del
+  # merge: un bump dell'immagine base o di una dipendenza con CVE non arriva su main.
+  # Solo in merge queue, su main e nel giro giornaliero; sulle PR il job è saltato (per un
+  # required check vale verde). Un'immagine sola: skip per job, niente matrice.
+  trivy-image:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build immagine (senza push)
+        run: docker build --pull -t scan/cruscottopa:ci .
+
+      # Stessa installazione del job trivy-fs (vedi lì per l'aggiornamento).
+      - name: Install Trivy
+        env:
+          TRIVY_VERSION: 0.76.1
+          TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+        run: |
+          curl -fsSL -o /tmp/trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Trivy immagine
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          image-ref: scan/cruscottopa:ci
+          format: sarif
+          output: trivy-image.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          limit-severities-for-sarif: true
+          trivyignores: ${{ github.workspace }}/.trivyignore
+
+      - name: Upload SARIF
+        if: always() && hashFiles('trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
