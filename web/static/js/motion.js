@@ -34,7 +34,9 @@
 	}
 
 	// Fine di un'animazione CSS della classe, con riserva a tempo (animazione
-	// assente, scheda in background, durata ridotta a ~0).
+	// assente, scheda in background, durata ridotta a ~0). Gli animationend dei
+	// pseudo-elementi (::backdrop, 220 ms) non contano: la molla dura 320 ms.
+	// Restituisce una funzione che annulla l'attesa.
 	function afterAnimation(el, ms, fn) {
 		let done = false;
 		const finish = () => {
@@ -44,9 +46,14 @@
 			clearTimeout(timer);
 			fn();
 		};
-		const onEnd = (e) => { if (e.target === el) finish(); };
+		const onEnd = (e) => { if (e.target === el && !e.pseudoElement) finish(); };
 		el.addEventListener("animationend", onEnd);
 		const timer = setTimeout(finish, ms);
+		return () => {
+			done = true;
+			el.removeEventListener("animationend", onEnd);
+			clearTimeout(timer);
+		};
 	}
 
 	// ── Finestre ─────────────────────────────────────────
@@ -56,16 +63,32 @@
 		// Esc: stessa uscita animata. Chi chiama preventDefault prima (urgente:
 		// si chiude solo con «Ho letto») tiene la finestra aperta.
 		dlg.addEventListener("cancel", (e) => {
-			if (e.defaultPrevented) return;
+			// Non annullabile (Esc senza attivazione dell'utente): Chrome chiude
+			// subito da sé, niente uscita animata.
+			if (e.defaultPrevented || !e.cancelable) return;
 			e.preventDefault();
 			closeDialog(dlg);
 		});
 	}
 
 	function openDialog(dlg, origin) {
-		if (!dlg || dlg.open) return;
+		if (!dlg) return;
+		if (dlg.open) {
+			// Riaperta mentre esce: resta aperta, l'uscita si annulla.
+			if (dlg._cpClosing) {
+				if (dlg._cpCancelClose) dlg._cpCancelClose();
+				dlg._cpCancelClose = null;
+				dlg._cpClosing = false;
+				dlg.classList.remove("is-leaving");
+			}
+			return;
+		}
 		wire(dlg);
 		const p = originPoint(origin, dlg);
+		// Chiusura animata rimasta a metà (o timer residuo): non deve chiudere
+		// la finestra appena riaperta.
+		if (dlg._cpCancelClose) dlg._cpCancelClose();
+		dlg._cpCancelClose = null;
 		dlg.classList.remove("is-leaving");
 		dlg._cpClosing = false;
 		dlg.showModal();
@@ -80,6 +103,7 @@
 	function closeDialog(dlg, returnValue) {
 		if (!dlg || !dlg.open || dlg._cpClosing) return;
 		const close = () => {
+			dlg._cpCancelClose = null;
 			dlg._cpClosing = false;
 			dlg.classList.remove("is-leaving");
 			if (!dlg.open) return;
@@ -89,7 +113,7 @@
 		if (reduced()) { close(); return; }
 		dlg._cpClosing = true;
 		dlg.classList.add("is-leaving");
-		afterAnimation(dlg, 400, close);
+		dlg._cpCancelClose = afterAnimation(dlg, 400, close);
 	}
 
 	// <form method="dialog"> (es. «Ho letto» dell'urgente): stessa uscita,
@@ -106,64 +130,98 @@
 	});
 
 	// ── Elastico ai limiti dello scorrimento ─────────────
-	// Spostamento nella variabile --rb del contenitore (classi rb-active mentre
-	// si tira, rb-release durante il ritorno a molla), al massimo 12px.
+	// Spostamento nella variabile --rb (classi rb-active mentre si tira,
+	// rb-release durante il ritorno a molla). Contenitori interni: al massimo
+	// 12px. Pagina ({ page: true }, come use-rubber-band del backoffice): la
+	// resistenza è sulla altezza della finestra e si spostano i figli di body,
+	// mai dialog e popover (top layer).
 	const RB_MAX_PX = 12;
 	const RB_RELEASE_MS = 480;
 	const RB_WHEEL_IDLE_MS = 140;
 	const RB_WHEEL_SCALE = 0.5;
-	// Resistenza elastica classica: cresce con la distanza ma resta < max.
-	function resist(distance) {
-		if (distance === 0) return 0;
+	// Resistenza elastica classica: cresce con la distanza ma resta < dimension.
+	function resist(distance, dimension) {
+		if (distance === 0 || dimension <= 0) return 0;
 		const d = Math.abs(distance);
-		return Math.sign(distance) * (1 - 1 / ((d * 0.55) / RB_MAX_PX + 1)) * RB_MAX_PX;
+		return Math.sign(distance) * (1 - 1 / ((d * 0.55) / dimension + 1)) * dimension;
 	}
-	function rubberBand(el) {
+	// Pagina: niente rimbalzo con una finestra, un popover o la tendina aperti,
+	// in personalizza, o se la rotella è su un contenitore interno scorrevole
+	// (ha il suo elastico, o scorre da sé).
+	function pageBlocked(target) {
+		if (document.querySelector("dialog[open], .pop:popover-open, .search-results:not([hidden]), .tile.open") || document.body.classList.contains("personalizza")) return true;
+		for (let n = target instanceof Element ? target : null; n && n !== document.body; n = n.parentElement) {
+			const oy = getComputedStyle(n).overflowY;
+			if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) return true;
+		}
+		return false;
+	}
+	function rubberBand(el, opts) {
 		if (!el || el._cpRubber) return;
 		el._cpRubber = true;
-		let raw = 0, touchY = null, wheelTimer = 0, releaseTimer = 0;
-		const scrollable = () => el.scrollHeight > el.clientHeight + 1;
-		const atTop = () => el.scrollTop <= 0;
-		const atBottom = () => el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
-		// Al bordo del contenitore lo scorrimento passa alla pagina, se può ancora
-		// scorrere (non dentro una finestra modale): lì niente elastico.
+		const page = !!(opts && opts.page);
+		const active = page ? "rb-page-active" : "rb-active";
+		const releasing = page ? "rb-page-release" : "rb-release";
+		let raw = 0, touchY = null, touchTarget = null, touchBlocked = null, wheelTimer = 0, releaseTimer = 0;
+		const scroller = () => (page ? document.scrollingElement || root : el);
+		const scrollable = () => page || el.scrollHeight > el.clientHeight + 1;
+		const atTop = () => scroller().scrollTop <= 0;
+		const atBottom = () => { const s = scroller(); return s.scrollTop + s.clientHeight >= s.scrollHeight - 1; };
+		// Contenitore interno al bordo: lo scorrimento passa alla pagina, se può
+		// ancora scorrere (non dentro una finestra modale): lì niente elastico.
 		const pageCanScroll = (down) => {
-			if (el.closest("dialog[open]")) return false;
+			if (page || el.closest("dialog[open]")) return false;
 			const se = document.scrollingElement || root;
 			return down ? se.scrollTop + se.clientHeight < se.scrollHeight - 1 : se.scrollTop > 0;
 		};
+		const dimension = () => (page ? window.innerHeight : RB_MAX_PX);
 		const apply = () => {
 			clearTimeout(releaseTimer);
-			el.classList.remove("rb-release");
-			el.classList.add("rb-active");
-			el.style.setProperty("--rb", `${resist(raw).toFixed(1)}px`);
+			el.classList.remove(releasing);
+			el.classList.add(active);
+			el.style.setProperty("--rb", `${resist(raw, dimension()).toFixed(1)}px`);
 		};
 		const release = () => {
 			if (raw === 0) return;
 			raw = 0;
-			el.classList.remove("rb-active");
-			el.classList.add("rb-release");
+			el.classList.remove(active);
+			el.classList.add(releasing);
 			el.style.setProperty("--rb", "0px");
-			releaseTimer = setTimeout(() => el.classList.remove("rb-release"), RB_RELEASE_MS);
+			releaseTimer = setTimeout(() => el.classList.remove(releasing), RB_RELEASE_MS);
 		};
-		el.addEventListener("wheel", (e) => {
+		const ev = page ? window : el;
+		ev.addEventListener("wheel", (e) => {
 			if (reduced() || e.ctrlKey || !scrollable()) return;
 			const down = e.deltaY > 0;
 			if (!(down ? atBottom() : e.deltaY < 0 && atTop()) || pageCanScroll(down)) {
 				if (raw !== 0) release();
 				return;
 			}
+			// Solo al bordo: risalire gli antenati a ogni scatto costa.
+			if (page && pageBlocked(e.target)) return;
 			raw -= e.deltaY * RB_WHEEL_SCALE;
 			apply();
 			clearTimeout(wheelTimer);
 			wheelTimer = setTimeout(release, RB_WHEEL_IDLE_MS);
 		}, { passive: true });
-		el.addEventListener("touchstart", (e) => { touchY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
-		el.addEventListener("touchmove", (e) => {
+		ev.addEventListener("touchstart", (e) => {
+			touchY = e.touches[0] ? e.touches[0].clientY : null;
+			touchTarget = e.target;
+			touchBlocked = null;
+		}, { passive: true });
+		ev.addEventListener("touchmove", (e) => {
 			if (reduced() || touchY === null || !scrollable() || !e.touches[0]) return;
 			const y = e.touches[0].clientY;
 			const dy = y - touchY;
-			if (((dy > 0 && atTop()) || (dy < 0 && atBottom())) && !pageCanScroll(dy < 0)) {
+			if ((dy > 0 && atTop()) || (dy < 0 && atBottom())) {
+				if (page) {
+					if (touchBlocked === null) touchBlocked = pageBlocked(touchTarget);
+					if (touchBlocked) return;
+				} else if (pageCanScroll(dy < 0)) {
+					touchY = y;
+					if (raw !== 0) release();
+					return;
+				}
 				raw = dy;
 				apply();
 			} else {
@@ -171,9 +229,9 @@
 				if (raw !== 0) release();
 			}
 		}, { passive: true });
-		const end = () => { touchY = null; release(); };
-		el.addEventListener("touchend", end);
-		el.addEventListener("touchcancel", end);
+		const end = () => { touchY = null; touchTarget = null; release(); };
+		ev.addEventListener("touchend", end);
+		ev.addEventListener("touchcancel", end);
 	}
 	// Elenco messaggi della chat, tendina della ricerca, elenchi marcati.
 	const RUBBER = ".chat-msgs-wrap, .search-results, [data-elastico]";
@@ -226,6 +284,7 @@
 
 	window.CPMotion = { openDialog, closeDialog, rubberBand, slide };
 
-	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => wireRubber(document));
-	else wireRubber(document);
+	const wireAll = () => { wireRubber(document); rubberBand(document.body, { page: true }); };
+	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wireAll);
+	else wireAll();
 })();

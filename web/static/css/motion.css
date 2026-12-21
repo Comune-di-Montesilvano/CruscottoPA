@@ -57,6 +57,12 @@ dialog.is-leaving::backdrop { animation: mo-fade var(--motion-base) var(--ease-o
 /* ── Elastico ai limiti dello scorrimento (motion.js, --rb al massimo 12px) ── */
 .rb-active > *, .rb-release > * { transform: translateY(var(--rb, 0px)); }
 .rb-release > * { transition: transform 480ms var(--ease-spring); }
+/* Pagina intera (body): si spostano i figli di body, mai dialog e popover
+   (top layer) né script. Il rimbalzo nativo si spegne, altrimenti i due si
+   sommano (come nel backoffice). */
+body.rb-page-active > :not(dialog, script, [popover]), body.rb-page-release > :not(dialog, script, [popover]) { transform: translateY(var(--rb, 0px)); }
+body.rb-page-release > :not(dialog, script, [popover]) { transition: transform 480ms var(--ease-spring); }
+html, body { overscroll-behavior-y: none; }
 
 /* ── Transizioni tra le pagine della plancia ───────── */
 /* Solo qui (motion.css è della plancia): l'admin non le ha. La testata resta
@@ -107,5 +113,5 @@ dialog.ticket textarea:focus, dialog.ticket input:not([type=file]):focus, .reply
 	   Non un @view-transition annidato qui: Chrome lo rivaluta durante il
 	   caricamento e annulla le transizioni anche senza riduci movimento. */
 	::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-	.rb-active > *, .rb-release > * { transform: none; }
+	.rb-active > *, .rb-release > *, body.rb-page-active > *, body.rb-page-release > * { transform: none; }
 }

@@ -471,7 +471,9 @@
 			urgentOpen = false;
 			showUrgents();
 		}, { once: true });
-		CPMotion.openDialog(next); // al caricamento, senza clic: dal centro
+		// Mai dal punto di un clic precedente: sempre dal centro della finestra
+		// (al caricamento e dopo il refresh HTMX).
+		CPMotion.openDialog(next, { x: window.innerWidth / 2, y: window.innerHeight / 2 });
 		armRead(next);
 	}
 

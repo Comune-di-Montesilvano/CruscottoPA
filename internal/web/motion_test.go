@@ -164,8 +164,27 @@ func TestMotionJS(t *testing.T) {
 	}
 
 	dash := read("static/js/dashboard.js")
-	if !regexp.MustCompile(`CPMotion\.openDialog\(next\)`).MatchString(dash) {
-		t.Error("dashboard.js: l'urgente al caricamento si apre con CPMotion.openDialog(next), senza origine (centro)")
+	if !regexp.MustCompile(`CPMotion\.openDialog\(next, \{ x: window\.innerWidth / 2, y: window\.innerHeight / 2 \}\)`).MatchString(dash) {
+		t.Error("dashboard.js: l'urgente si apre sempre dal centro della finestra, mai da un clic precedente")
+	}
+	// animationend del ::backdrop (220 ms) non chiude l'ingresso a molla (320 ms).
+	if !strings.Contains(js, "!e.pseudoElement") {
+		t.Error("motion.js: afterAnimation deve ignorare gli animationend dei pseudo-elementi")
+	}
+	// Esc non annullabile: chiusura nativa, nessuna uscita animata.
+	if !strings.Contains(js, "!e.cancelable") {
+		t.Error("motion.js: cancel non annullabile va lasciato alla chiusura nativa")
+	}
+	// Elastico della pagina intera (come use-rubber-band { page: true } del backoffice).
+	if !strings.Contains(js, "rubberBand(document.body, { page: true })") || !strings.Contains(js, "pageBlocked") {
+		t.Error("motion.js: manca l'elastico della pagina intera")
+	}
+	if !strings.Contains(css, "body.rb-page-active > :not(dialog, script, [popover])") || !strings.Contains(css, "overscroll-behavior-y: none") {
+		t.Error("motion.css: elastico della pagina (senza dialog/popover) e rimbalzo nativo spento")
+	}
+	// Timer di chiusura annullato alla riapertura.
+	if !strings.Contains(js, "_cpCancelClose") {
+		t.Error("motion.js: openDialog deve annullare una chiusura animata in corso")
 	}
 	if !strings.Contains(dash, "CPMotion.slide(") {
 		t.Error("dashboard.js: carosello e calendario scorrono con CPMotion.slide")
