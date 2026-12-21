@@ -10,6 +10,10 @@
 #     con Podman rootless il bind mount richiederebbe anche :Z/:U e uid mapping.
 #   - pull_policy: always → il redeploy Portainer scarica sempre l'immagine
 #     ghcr.io aggiornata invece di riusare una build locale "dev".
+#   - Hardening (come ComunicaPA, compatibile con Podman rootless): nessuna capability,
+#     niente escalation (setuid), filesystem in sola lettura. Scrivono solo il volume /data
+#     e il tmpfs /tmp (file temporanei di SQLite): tmpfs con `mode=`, MAI `uid=`/`gid=`
+#     (Podman: "unknown mount option").
 #
 # Uso locale:
 #   cp .env.example .env
@@ -26,6 +30,13 @@ services:
         VERSION_SUFFIX: "-DEV"
     container_name: cruscottopa
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
     ports:
       # Porta > 1024: il container gira non root (Podman rootless incluso).
       - "${PORT:-8080}:${PORT:-8080}"

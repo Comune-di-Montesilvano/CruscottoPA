@@ -28,6 +28,10 @@ services:
       - CGO_ENABLED=0
       - GOPATH=/cache/gopath
       - GOCACHE=/cache/build
+    # `go run` compila e lancia il binario da /tmp: il tmpfs di produzione è noexec e il
+    # filesystem in sola lettura non lascia scrivere i moduli. Solo in sviluppo.
+    read_only: false
+    tmpfs: !reset []
     # Il binario /app/cruscottopa non c'è: niente healthcheck in sviluppo.
     healthcheck:
       test: ["NONE"]
