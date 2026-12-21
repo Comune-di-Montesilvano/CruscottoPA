@@ -1,8 +1,8 @@
 name: Sicurezza
 # Controlli di sicurezza a ogni PR, nella merge queue di main e su push su main, più un
 # giro giornaliero (nuovi advisory su dipendenze invariate). I nomi dei job sono stabili:
-# diventeranno required check del ruleset di main (anche l'auto-merge di Dependabot li
-# aspetterà).
+# sono required check del ruleset di main (anche l'auto-merge di Dependabot li aspetta).
+# Gate differenziali con scripts/security/diff-gate.mjs (test in scripts/security/test/).
 on:
   push:
     branches: [main]
@@ -47,9 +47,16 @@ jobs:
   # Vulnerabilità Go raggiungibili dal codice (moduli e libreria standard), con il Go che
   # compila l'immagine. govulncheck a versione fissa nel modulo tools/ (tools/go.mod,
   # direttiva `tool`): lo aggiorna Dependabot gomod.
+  # Su PR e merge queue il gate e' DIFFERENZIALE (come in ComunicaPA): fallisce solo per
+  # vulnerabilita' assenti dalla base (stesso run, stesso govulncheck, stesso DB). Un advisory
+  # pubblicato dopo il merge non blocca le PR non correlate ne' quella che lo corregge: lo stato
+  # assoluto di main lo controllano push e schedule, e security-autofix.yml lo corregge.
   govulncheck:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    env:
+      DIFF: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
     steps:
       # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
       # post-step e nella pagina insights StepSecurity della run.
@@ -77,18 +84,49 @@ jobs:
             go.sum
             tools/go.sum
 
+      # Base in .base (i pattern ./... di Go saltano le directory che iniziano con ".").
+      - name: Checkout base
+        if: env.DIFF == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: .base
+          persist-credentials: false
+
       - name: govulncheck
+        if: env.DIFF != 'true'
         working-directory: tools
         run: go tool govulncheck -C .. ./...
 
-  # CVE nei lockfile (go.sum, pnpm-lock dell'editor), segreti committati e misconfig di
-  # Dockerfile/compose. Assoluto anche sulle PR (gate differenziale: fase successiva).
+      # Testa: errore = job rosso (mai "nessun finding" su un'analisi fallita). Base: se non
+      # si analizza, il report non e' valido e diff-gate esce con 2 (rosso, conservativo).
+      - name: govulncheck differenziale (nuove rispetto alla base)
+        if: env.DIFF == 'true'
+        working-directory: tools
+        run: |
+          go tool govulncheck -C .. -format json ./... > "$RUNNER_TEMP/head.json"
+          go tool govulncheck -C ../.base -format json ./... > "$RUNNER_TEMP/base.json" \
+            || echo "::warning::govulncheck sulla base non riuscito: il gate fallira'"
+          cd ..
+          # Gate dalla base quando esiste: una PR non può indebolire il gate che la giudica.
+          GATE=.base/scripts/security/diff-gate.mjs; [ -f "$GATE" ] || GATE=scripts/security/diff-gate.mjs
+          node "$GATE" --format govulncheck --head "$RUNNER_TEMP/head.json" --base "$RUNNER_TEMP/base.json"
+
+  # CVE nei lockfile (go.sum, tools/go.sum, pnpm-lock dell'editor), segreti committati e
+  # misconfig di Dockerfile/compose. Su PR e merge queue le vulnerabilita' sono differenziali
+  # (come govulncheck); secret e misconfig restano assoluti: nascono da modifiche al repo, non
+  # da advisory esterni.
   trivy-fs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       security-events: write
+    env:
+      DIFF: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      # Stessa cache dell'action (suo default): gli step `trivy` successivi riusano il DB.
+      TRIVY_CACHE_DIR: ${{ github.workspace }}/.cache/trivy
     steps:
       # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
       # post-step e nella pagina insights StepSecurity della run.
@@ -116,21 +154,51 @@ jobs:
           tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # Fuori dalla cartella scansionata (Trivy salta .base, vedi skip-dirs).
+      - name: Checkout base
+        if: env.DIFF == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: .base
+          persist-credentials: false
+
+      # SARIF sempre caricato. Bloccante (vuln compresi) solo su push/schedule; su PR e merge
+      # queue decidono i due step successivi.
       - name: Trivy filesystem (vuln + secret + misconfig)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           skip-setup-trivy: true
           scan-type: fs
           scan-ref: .
+          skip-dirs: .base
           scanners: vuln,secret,misconfig
           format: sarif
           output: trivy-fs.sarif
           severity: CRITICAL,HIGH
           ignore-unfixed: true
-          exit-code: "1"
+          exit-code: ${{ env.DIFF == 'true' && '0' || '1' }}
           # Senza, con format sarif l'action ignora `severity` ed exit-code scatta su tutto.
           limit-severities-for-sarif: true
           trivyignores: ${{ github.workspace }}/.trivyignore
+
+      - name: Trivy secret + misconfig (assoluto)
+        if: env.DIFF == 'true'
+        run: |
+          trivy fs --quiet --skip-db-update --skip-dirs .base,.cache --scanners secret,misconfig \
+            --severity CRITICAL,HIGH --ignorefile .trivyignore --exit-code 1 .
+
+      # Stesso binario e stesso DB (gia' scaricato dallo step SARIF) per testa e base.
+      - name: Trivy vuln differenziale (nuove rispetto alla base)
+        if: env.DIFF == 'true'
+        run: |
+          opts=(fs --quiet --skip-db-update --scanners vuln --severity "CRITICAL,HIGH"
+            --ignore-unfixed --ignorefile "$GITHUB_WORKSPACE/.trivyignore" --format json)
+          trivy "${opts[@]}" --skip-dirs .base,.cache --output "$RUNNER_TEMP/head.json" .
+          trivy "${opts[@]}" --output "$RUNNER_TEMP/base.json" .base
+          # Gate dalla base quando esiste: una PR non può indebolire il gate che la giudica.
+          GATE=.base/scripts/security/diff-gate.mjs; [ -f "$GATE" ] || GATE=scripts/security/diff-gate.mjs
+          node "$GATE" --format trivy --head "$RUNNER_TEMP/head.json" --base "$RUNNER_TEMP/base.json"
 
       - name: Upload SARIF
         if: always() && hashFiles('trivy-fs.sarif') != ''
@@ -143,6 +211,9 @@ jobs:
   # merge: un bump dell'immagine base o di una dipendenza con CVE non arriva su main.
   # Solo in merge queue, su main e nel giro giornaliero; sulle PR il job è saltato (per un
   # required check vale verde). Un'immagine sola: skip per job, niente matrice.
+  # In merge queue il gate e' differenziale rispetto alla `latest` pubblicata (stesso run,
+  # stesso DB): una CVE gia' in produzione non blocca le PR, la corregge l'autofix o il
+  # rebuild notturno. Su push e schedule resta assoluto.
   trivy-image:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -150,6 +221,10 @@ jobs:
     permissions:
       contents: read
       security-events: write
+    env:
+      BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      TRIVY_CACHE_DIR: ${{ github.workspace }}/.cache/trivy
+      LATEST: ghcr.io/comune-di-montesilvano/cruscottopa:latest
     steps:
       # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
       # post-step e nella pagina insights StepSecurity della run.
@@ -159,6 +234,16 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+
+      # Base della coda in .base: senza, lo step differenziale userebbe lo script della PR
+      # (che cosi' potrebbe indebolire il gate che la giudica).
+      - name: Checkout base
+        if: github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: .base
           persist-credentials: false
 
       - name: Build immagine (senza push)
@@ -185,9 +270,27 @@ jobs:
           output: trivy-image.sarif
           severity: CRITICAL,HIGH
           ignore-unfixed: true
-          exit-code: "1"
+          exit-code: ${{ github.event_name == 'merge_group' && '0' || '1' }}
           limit-severities-for-sarif: true
           trivyignores: ${{ github.workspace }}/.trivyignore
+
+      # Pacchetto ghcr pubblico: pull di latest senza login.
+      - name: Trivy immagine differenziale (nuove rispetto a latest)
+        if: github.event_name == 'merge_group'
+        run: |
+          opts=(image --quiet --skip-db-update --scanners vuln --severity "CRITICAL,HIGH"
+            --ignore-unfixed --ignorefile .trivyignore --format json)
+          trivy "${opts[@]}" --output "$RUNNER_TEMP/head.json" scan/cruscottopa:ci
+          if docker pull --quiet "$LATEST" >/dev/null 2>&1; then
+            trivy "${opts[@]}" --output "$RUNNER_TEMP/base.json" "$LATEST"
+            base=(--base "$RUNNER_TEMP/base.json")
+          else
+            echo "::warning::$LATEST non disponibile: tutte le vulnerabilita' contano come nuove"
+            base=(--base-empty)
+          fi
+          # Gate dalla base quando esiste: una PR non può indebolire il gate che la giudica.
+          GATE=.base/scripts/security/diff-gate.mjs; [ -f "$GATE" ] || GATE=scripts/security/diff-gate.mjs
+          node "$GATE" --format trivy --head "$RUNNER_TEMP/head.json" "${base[@]}"
 
       - name: Upload SARIF
         if: always() && hashFiles('trivy-image.sarif') != ''
