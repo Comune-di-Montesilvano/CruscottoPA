@@ -16,6 +16,7 @@
 	<script src="/static/js/ticket.js" defer></script>
 	<script src="/static/js/chat.js" defer></script>
 	<script src="/static/js/personalizza.js" defer></script>
+	<script src="/static/js/tema.js" defer></script>
 {{end}}
 
 {{define "dashboard.html"}}<!doctype html>
@@ -28,7 +29,7 @@
 	<header class="hero hero-plancia">
 		<div class="hero-main">
 			<div>
-				<div class="hero-bar"><span class="brand"><img class="brand-mark" src="/static/img/logo-on-dark.svg" alt="">CruscottoPA{{with ente}}{{if or .LogoFile .EnteName}}<span class="brand-sep" aria-hidden="true"></span>{{template "ente_logo"}}{{.EnteName}}{{end}}{{end}}</span><span class="hero-pills" id="hero-pills">{{template "hero_pills" .Pill}}</span></div>
+				<div class="hero-bar"><span class="brand"><img class="brand-mark" src="/static/img/logo-on-dark.svg" alt="">CruscottoPA{{with ente}}{{if or .LogoFile .EnteName}}<span class="brand-sep" aria-hidden="true"></span>{{template "ente_logo"}}{{.EnteName}}{{end}}{{end}}</span><span class="hero-pills" id="hero-pills">{{template "hero_pills" .Pill}}</span>{{template "tema_switch"}}</div>
 				<h1 class="hello"><span data-greeting>{{.Greeting}}</span><span class="hello-name">{{with .User.FirstName}}, {{.}}{{end}}</span></h1>
 				{{if or .Hero.Org .Hero.Chips}}<div class="hero-info">{{with .Hero.Org}}<span class="hero-org">{{.}}</span>{{end}}{{with .Hero.Chips}}<span class="hero-chips">{{range .}}<span class="hero-chip"><span class="material-icons" aria-hidden="true">{{if eq .Kind "phone"}}call{{else}}mail{{end}}</span>{{.Text}}</span>{{end}}</span>{{end}}</div>{{end}}
 			</div>

@@ -6,7 +6,7 @@
 </head>
 <body class="plancia chat-page">
 	<header class="thero">
-		<div class="thero-bar"><a class="back-btn" href="/"><span class="material-icons" aria-hidden="true">arrow_back</span>Torna alla plancia</a></div>
+		<div class="thero-bar"><a class="back-btn" href="/"><span class="material-icons" aria-hidden="true">arrow_back</span>Torna alla plancia</a>{{template "tema_switch"}}</div>
 	</header>
 	<main class="tpage chat-tpage">
 		{{with .Chat}}{{template "chat_panel" .}}{{else}}

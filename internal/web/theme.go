@@ -37,6 +37,8 @@ func withTheme(page []byte, tema string) []byte {
 	default:
 		tema = "auto"
 	}
+	// il selettore (template tema_switch) nasce senza scelta: qui si marca quella attiva
+	page = bytes.Replace(page, []byte(`data-tema-scelta="`+tema+`" aria-checked="false" tabindex="-1"`), []byte(`data-tema-scelta="`+tema+`" aria-checked="true" tabindex="0"`), 1)
 	page = bytes.Replace(page, htmlOpen, []byte(`<html lang="it" data-tema="`+tema+`">`), 1)
 	switch tema {
 	case "chiaro":

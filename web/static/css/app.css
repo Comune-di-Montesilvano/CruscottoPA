@@ -21,6 +21,10 @@
 	--shadow-lg: light-dark(rgba(0, 0, 0, .3), rgba(0, 0, 0, .6)); --shadow-toast: light-dark(rgba(0, 0, 0, .25), rgba(0, 0, 0, .5));
 	/* fondo chiaro sotto i loghi caricati (pensati per il bianco) */
 	--logo-bg: light-dark(#fff, #fff);
+	/* movimento: durate, curve e tempi di armamento dei bottoni a doppio passaggio */
+	--motion-fast: 120ms; --motion-base: 220ms; --motion-enter: 320ms;
+	--ease-out: cubic-bezier(.2,.7,.3,1); --ease-spring: cubic-bezier(.34,1.56,.64,1);
+	--arm-delay: 600ms; --arm-timeout: 5s;
 }
 :root[data-tema=chiaro] { color-scheme: light; }
 :root[data-tema=scuro] { color-scheme: dark; }

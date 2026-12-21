@@ -779,3 +779,25 @@ dialog.chat[open] { display: flex; }
 @media (prefers-color-scheme: dark) {
 	:root:not([data-tema=chiaro]) .search-option .search-app-icon { background: var(--p-icon-box); border-radius: 6px; }
 }
+
+/* Selettore del tema (Automatico/Chiaro/Scuro) sulla banda blu: pillola con tre icone, la scelta
+   attiva è un pomello bianco che scivola con la molla. Posizione del pomello = indice del bottone attivo. */
+.tema-switch { position: relative; isolation: isolate; display: inline-flex; align-items: center; flex-shrink: 0; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--p-on-fill) 16%, transparent); border: 1px solid color-mix(in srgb, var(--p-on-fill) 28%, transparent); }
+.hero-bar .tema-switch { margin-left: .75rem; }
+.thero-bar .tema-switch { margin-left: auto; }
+.tema-switch-thumb { position: absolute; top: 2px; left: 2px; width: 32px; height: 32px; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--p-band-cta-bg); box-shadow: 0 1px 3px color-mix(in srgb, var(--p-band-1) 40%, transparent); transform: translateX(0); transition: transform var(--motion-enter) var(--ease-spring); }
+.tema-switch:has([data-tema-scelta]:nth-of-type(1)[aria-checked="true"]) .tema-switch-thumb { transform: translateX(0); }
+.tema-switch:has([data-tema-scelta]:nth-of-type(2)[aria-checked="true"]) .tema-switch-thumb { transform: translateX(100%); }
+.tema-switch:has([data-tema-scelta]:nth-of-type(3)[aria-checked="true"]) .tema-switch-thumb { transform: translateX(200%); }
+.tema-switch button { position: relative; z-index: 1; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--p-on-fill); cursor: pointer; transition: color var(--motion-base) var(--ease-out); }
+.tema-switch button .material-icons { font-size: 18px; }
+.tema-switch button[aria-checked="true"] { color: var(--p-band-cta-text-2); }
+.tema-switch button:focus-visible { outline: 3px solid var(--p-on-fill); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .tema-switch-thumb, .tema-switch button { transition: none; } }
+
+/* Cambio tema con macchia d'inchiostro: tema.js mette tema-in-cambio su <html> solo durante il cambio,
+   così le transizioni di pagina non ne sono toccate. Il cerchio (clip-path) lo anima tema.js. */
+html.tema-in-cambio * { view-transition-name: none !important; }
+/* mix-blend-mode normal: il predefinito plus-lighter sommerebbe le due catture invece di coprire la vecchia con la nuova */
+html.tema-in-cambio::view-transition-old(root) { animation: none; z-index: 0; mix-blend-mode: normal; }
+html.tema-in-cambio::view-transition-new(root) { animation: none; z-index: 1; mix-blend-mode: normal; }
