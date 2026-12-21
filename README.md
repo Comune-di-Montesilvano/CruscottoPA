@@ -6,6 +6,13 @@
 
 <p align="center">La homepage dei dipendenti dell'ente: avvisi, applicativi, guide e assistenza in un'unica plancia.</p>
 
+<p align="center">
+  <a href="https://github.com/Comune-di-Montesilvano/CruscottoPA/actions/workflows/test.yml"><img src="https://github.com/Comune-di-Montesilvano/CruscottoPA/actions/workflows/test.yml/badge.svg?event=merge_group" alt="Test"></a>
+  <a href="https://github.com/Comune-di-Montesilvano/CruscottoPA/actions/workflows/publiccode-validate.yml"><img src="https://github.com/Comune-di-Montesilvano/CruscottoPA/actions/workflows/publiccode-validate.yml/badge.svg" alt="publiccode.yml validation"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/Comune-di-Montesilvano/CruscottoPA"><img src="https://api.scorecard.dev/projects/github.com/Comune-di-Montesilvano/CruscottoPA/badge" alt="OpenSSF Scorecard"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licenza-EUPL--1.2-blue.svg" alt="Licenza EUPL-1.2"></a>
+</p>
+
 ---
 
 CruscottoPA è il portale Intranet che i dipendenti trovano all'apertura del browser. La **plancia** riunisce:

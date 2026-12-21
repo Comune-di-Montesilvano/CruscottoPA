@@ -1,0 +1,166 @@
+name: Toolchain version check
+# Versioni fissate che Dependabot non vede (regola del repo: ognuna deve avere chi la segnala;
+# tabella "Versioni fissate e chi le aggiorna" in CLAUDE.md). Ridotto da ComunicaPA:
+#  - pnpm: `packageManager` di web/editor/package.json, con hash sha512 verificato da
+#    web/editor/install-pnpm.sh. Solo versioni stabili pubblicate da almeno 30 giorni (60 per
+#    una major nuova); tarball verificato contro dist.integrity del registry npm, mai un calo
+#    di fiducia (attestazione di provenienza persa = errore). Stessa major = auto-merge (la
+#    merge queue builda l'editor con la versione nuova), major nuova = revisione manuale.
+#    pnpm 12 registra se stesso nel lockfile (packageManagerDependencies): il lockfile si
+#    rigenera con la versione nuova, nel Node dell'immagine (stage editor del Dockerfile).
+#  - go: copie della versione di Go e Node del Dockerfile (fonte unica, aggiornata da
+#    Dependabot docker) in docker-compose.dev.yml, CLAUDE.md e scripts/editor.sh, riallineate
+#    con PR in auto-merge (solo strumenti di sviluppo e documentazione). Fallisce se la
+#    direttiva `go` di go.mod o tools/go.mod supera il Go dell'immagine.
+# Logica in scripts/ci/toolchain-update.mjs (test in scripts/ci/test/). Commit verificato via
+# GraphQL col token della GitHub App (con GITHUB_TOKEN la PR resterebbe senza check).
+on:
+  schedule:
+    - cron: "15 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Solo controllo e diff nel log: nessun branch, nessuna PR"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolchain-version-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [pnpm, go]
+    env:
+      DRY_RUN: ${{ inputs.dry_run == true }}
+    steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Lo script stampa solo righe chiave=valore gia' validate; qui filtrate di nuovo (forma
+      # fissa, niente caratteri di controllo) prima di $GITHUB_OUTPUT. pnpm in due passi: il
+      # controllo (rete) stampa versione e sha512, --apply riscrive il file dagli argomenti.
+      - name: Scegli versione e aggiorna i file
+        id: up
+        env:
+          TOOL: ${{ matrix.tool }}
+        run: |
+          set -euo pipefail
+          node scripts/ci/toolchain-update.mjs --tool "$TOOL" --cooldown-days 30 --major-cooldown-days 60 > "$RUNNER_TEMP/up.txt"
+          grep -E '^(pinned|target|published|automerge|files|sha512)=[A-Za-z0-9 ._:/+-]*$' "$RUNNER_TEMP/up.txt" > "$RUNNER_TEMP/out.txt" || true
+          cat "$RUNNER_TEMP/out.txt"
+          target=$(sed -n 's/^target=//p' "$RUNNER_TEMP/out.txt")
+          if [ "$TOOL" = pnpm ] && [ -n "$target" ]; then
+            sha512=$(sed -n 's/^sha512=//p' "$RUNNER_TEMP/out.txt")
+            node scripts/ci/toolchain-update.mjs --tool pnpm --apply --target "$target" --sha512 "$sha512" \
+              | grep -E '^files=[A-Za-z0-9 ._/-]*$' >> "$RUNNER_TEMP/out.txt"
+          fi
+          grep -v '^sha512=' "$RUNNER_TEMP/out.txt" >> "$GITHUB_OUTPUT" || true
+
+      # Lockfile dell'editor rigenerato con il pnpm nuovo (hash verificato da install-pnpm.sh),
+      # nel Node dello stage editor del Dockerfile (per digest). Utente del runner e prefisso npm
+      # in /tmp: nessun file di root nel workspace.
+      - name: Lockfile dell'editor rigenerato
+        id: lock
+        if: matrix.tool == 'pnpm' && steps.up.outputs.target != ''
+        env:
+          TARGET: ${{ steps.up.outputs.target }}
+        run: |
+          set -euo pipefail
+          img=$(sed -nE 's/^FROM (node:[^ ]+) AS editor.*/\1/p' Dockerfile)
+          [ -n "$img" ] || { echo "::error::FROM node:... AS editor non trovato nel Dockerfile"; exit 1; }
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e TARGET \
+            -v "$PWD/web/editor:/w" -w /w "$img" sh -ec '
+              export NPM_CONFIG_PREFIX=/tmp/npm PATH=/tmp/npm/bin:$PATH
+              sh install-pnpm.sh >/dev/null
+              v=$(pnpm --version)
+              [ "$v" = "$TARGET" ] || { echo "::error::pnpm $v, atteso $TARGET"; exit 1; }
+              pnpm install --lockfile-only --ignore-scripts'
+          echo "files=web/editor/pnpm-lock.yaml" >> "$GITHUB_OUTPUT"
+
+      - name: Diff
+        if: steps.up.outputs.target != ''
+        run: |
+          git diff --stat
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run (${{ matrix.tool }}): ${{ steps.up.outputs.pinned }} -> ${{ steps.up.outputs.target }}, nessuna PR" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Token GitHub App
+        id: app
+        if: steps.up.outputs.target != '' && env.DRY_RUN != 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          # Commit sul branch toolchain-version/* e PR (creazione, auto-merge).
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: PR di aggiornamento
+        if: steps.up.outputs.target != '' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          TOOL: ${{ matrix.tool }}
+          PINNED: ${{ steps.up.outputs.pinned }}
+          TARGET: ${{ steps.up.outputs.target }}
+          PUBLISHED: ${{ steps.up.outputs.published }}
+          AUTOMERGE: ${{ steps.up.outputs.automerge }}
+          FILES: ${{ steps.up.outputs.files }} ${{ steps.lock.outputs.files }}
+        run: |
+          set -euo pipefail
+          branch="toolchain-version/$TOOL-$TARGET"
+          url=$(gh pr list -R "$REPO" --state open --head "$branch" --json url --jq '.[0].url // empty')
+          if [ -n "$url" ]; then
+            echo "PR gia' aperta: $url"
+            exit 0
+          fi
+          allow=()
+          for f in $FILES; do allow+=(--allow "$f"); done
+          if [ "$TOOL" = pnpm ]; then
+            title="chore(deps): pnpm $TARGET (editor)"
+            if [ "$AUTOMERGE" = "true" ]; then
+              merge_note="Stessa major: auto-merge, la merge queue builda l'editor (stage \`editor\` del Dockerfile) con la versione nuova."
+            else
+              merge_note='**Major nuova: nessun auto-merge.** Leggere il changelog (rotture, formato del lockfile) e mergiare a mano se i check sono verdi.'
+            fi
+            body="Aggiorna **pnpm** dell'editor da **$PINNED** a **$TARGET** (pubblicato $PUBLISHED, oltre il periodo minimo: 30 giorni, 60 per una major).
+
+          File: $FILES. Tarball verificato contro \`dist.integrity\` del registry npm; hash sha512 di \`packageManager\` ricavato dal tarball (lo verifica \`web/editor/install-pnpm.sh\`); lockfile rigenerato con la versione nuova.
+
+          $merge_note
+
+          Changelog: https://github.com/pnpm/pnpm/releases"
+          else
+            title="chore(deps): Go/Node degli strumenti di sviluppo allineati al Dockerfile ($TARGET)"
+            merge_note='Solo strumenti di sviluppo e documentazione: auto-merge.'
+            body="Allinea al Dockerfile (fonte unica, aggiornata da Dependabot docker) le copie della versione di Go/Node: $PINNED.
+
+          File: $FILES.
+
+          $merge_note"
+          fi
+          node scripts/security/gh-commit.mjs --repo "$REPO" --branch "$branch" --base "$(git rev-parse HEAD)" \
+            --message "$title" "${allow[@]}"
+          url=$(gh pr create -R "$REPO" --base main --head "$branch" --title "$title" \
+            --body "$body"$'\n\n'"_PR aperta da \`toolchain-version-check.yml\`._")
+          if [ "$AUTOMERGE" = "true" ]; then gh pr merge --auto "$url"; fi
+          echo "PR: $url" >> "$GITHUB_STEP_SUMMARY"

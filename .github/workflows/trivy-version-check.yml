@@ -1,0 +1,170 @@
+name: Trivy version check
+# Trivy e' fissato nei workflow (`TRIVY_VERSION` + `TRIVY_SHA256` del tarball Linux-64bit,
+# installato dalle release GitHub: get.trivy.dev non risolve piu' dal 2026-11-03) e Dependabot
+# non lo aggiorna. Questo job apre una PR di aggiornamento quando esce una release piu' nuova,
+# dopo 30 giorni come ogni dipendenza (una release compromessa e ritirata nel frattempo non
+# arriva mai a una PR). Coppie versione/hash cercate in tutti i workflow (oggi i due job Trivy
+# di security.yml e l'env di release.yml), tutte uguali o il job fallisce. Hash dal file
+# trivy_<ver>_checksums.txt della release. La PR NON ha auto-merge: il cambio del binario dello
+# scanner resta una decisione umana. Commit verificato via GraphQL col token della GitHub App
+# (permesso `workflows`: tocca .github/workflows/), cosi' la PR fa partire i check; nei check
+# della PR security.yml gira gia' con la versione nuova. Preso da ComunicaPA.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Solo controllo e diff nel log: nessun branch, nessuna PR"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trivy-version-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      DRY_RUN: ${{ inputs.dry_run == true }}
+    steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Confronta versione fissata con ultima release
+        id: cmp
+        env:
+          COOLDOWN_DAYS: "30"
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(grep -lE '^\s+TRIVY_VERSION: ' .github/workflows/*.yml)
+          [ "${#files[@]}" -gt 0 ] || { echo "::error::Nessun TRIVY_VERSION nei workflow"; exit 1; }
+          pinned=$(grep -hoE '^\s+TRIVY_VERSION: [0-9]+\.[0-9]+\.[0-9]+$' "${files[@]}" | awk '{print $2}' | sort -u)
+          sha=$(grep -hoE '^\s+TRIVY_SHA256: [0-9a-f]{64}$' "${files[@]}" | awk '{print $2}' | sort -u)
+          if [ "$(printf '%s\n' "$pinned" | wc -l)" -ne 1 ] || [ -z "$pinned" ]; then
+            echo "::error::Versioni Trivy fissate incoerenti o assenti: $(tr '\n' ' ' <<<"$pinned")"
+            exit 1
+          fi
+          if [ "$(printf '%s\n' "$sha" | wc -l)" -ne 1 ] || [ -z "$sha" ]; then
+            echo "::error::TRIVY_SHA256 incoerenti o assenti: $(tr '\n' ' ' <<<"$sha")"
+            exit 1
+          fi
+          # Ogni file con TRIVY_VERSION ha anche TRIVY_SHA256 (stesso numero di righe).
+          for f in "${files[@]}"; do
+            if [ "$(grep -cE '^\s+TRIVY_VERSION: ' "$f")" != "$(grep -cE '^\s+TRIVY_SHA256: ' "$f")" ]; then
+              echo "::error::$f: TRIVY_VERSION e TRIVY_SHA256 non appaiati"; exit 1
+            fi
+          done
+
+          # Chiamata anonima: l'org aquasecurity ha una IP allow list che rifiuta il
+          # GITHUB_TOKEN dei runner (HTTP 403) anche su risorse pubbliche.
+          release=$(curl -fsSL --retry 3 -H 'Accept: application/vnd.github+json' \
+            https://api.github.com/repos/aquasecurity/trivy/releases/latest \
+            | jq -r '[.tag_name, .published_at] | @tsv')
+          tag=$(cut -f1 <<<"$release")
+          published=$(cut -f2 <<<"$release")
+          # Dato esterno: finisce in sed e nei file dei workflow, solo forma vX.Y.Z.
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag di release inatteso: $tag"
+            exit 1
+          fi
+          latest=${tag#v}
+          age_days=$(( ( $(date -u +%s) - $(date -u -d "$published" +%s) ) / 86400 ))
+          echo "Fissata: $pinned, ultima: $latest (pubblicata $published, $age_days giorni fa)"
+
+          [ "$latest" = "$pinned" ] && { echo "Trivy aggiornato."; exit 0; }
+          if [ "$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -1)" != "$latest" ]; then
+            echo "Fissata piu' recente dell'ultima release, niente da fare."
+            exit 0
+          fi
+          [ "$age_days" -lt "$COOLDOWN_DAYS" ] && { echo "Release troppo recente, attendo."; exit 0; }
+
+          # SHA256 del tarball dal file dei checksum della stessa release.
+          sums=$(curl -fsSL --retry 3 "https://github.com/aquasecurity/trivy/releases/download/$tag/trivy_${latest}_checksums.txt")
+          new_sha=$(awk -v f="trivy_${latest}_Linux-64bit.tar.gz" '$2 == f { print $1 }' <<<"$sums")
+          if ! [[ "$new_sha" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::SHA256 di trivy_${latest}_Linux-64bit.tar.gz non trovato nei checksum della release"
+            exit 1
+          fi
+          printf 'pinned=%s\nsha=%s\nlatest=%s\nnew_sha=%s\npublished=%s\nfiles=%s\n' \
+            "$pinned" "$sha" "$latest" "$new_sha" "$published" "${files[*]}" >> "$GITHUB_OUTPUT"
+
+      # Solo le righe TRIVY_VERSION/TRIVY_SHA256 (gia' verificate uniche e coerenti).
+      - name: Aggiorna i workflow
+        if: steps.cmp.outputs.latest != ''
+        env:
+          PINNED: ${{ steps.cmp.outputs.pinned }}
+          SHA: ${{ steps.cmp.outputs.sha }}
+          LATEST: ${{ steps.cmp.outputs.latest }}
+          NEW_SHA: ${{ steps.cmp.outputs.new_sha }}
+          FILES: ${{ steps.cmp.outputs.files }}
+        run: |
+          set -euo pipefail
+          pinned_re=${PINNED//./\\.}
+          for f in $FILES; do
+            sed -i -E -e "s/^(\s+TRIVY_VERSION: )$pinned_re\$/\1$LATEST/" -e "s/^(\s+TRIVY_SHA256: )$SHA\$/\1$NEW_SHA/" "$f"
+          done
+          # shellcheck disable=SC2086
+          if grep -qE "^\s+TRIVY_VERSION: $pinned_re\$|^\s+TRIVY_SHA256: $SHA\$" $FILES; then
+            echo "::error::Sostituzione incompleta"; exit 1
+          fi
+          git diff
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: Trivy $PINNED -> $LATEST, nessuna PR" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Token GitHub App
+        id: app
+        if: steps.cmp.outputs.latest != '' && env.DRY_RUN != 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          # Commit sul branch trivy-version/* (tocca file in .github/workflows) e apertura PR.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: PR di aggiornamento
+        if: steps.cmp.outputs.latest != '' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          PINNED: ${{ steps.cmp.outputs.pinned }}
+          LATEST: ${{ steps.cmp.outputs.latest }}
+          PUBLISHED: ${{ steps.cmp.outputs.published }}
+          FILES: ${{ steps.cmp.outputs.files }}
+        run: |
+          set -euo pipefail
+          branch="trivy-version/v$LATEST"
+          existing=$(gh pr list -R "$REPO" --state open --head "$branch" --json number --jq '.[0].number // empty')
+          [ -n "$existing" ] && { echo "PR gia' aperta: #$existing"; exit 0; }
+          allow=()
+          for f in $FILES; do allow+=(--allow "$f"); done
+          node scripts/security/gh-commit.mjs --repo "$REPO" --branch "$branch" --base "$(git rev-parse HEAD)" \
+            --message "ci: Trivy $LATEST" "${allow[@]}"
+          url=$(gh pr create -R "$REPO" --base main --head "$branch" --title "ci: Trivy $LATEST" --body "$(cat <<EOF
+          Aggiorna Trivy da **$PINNED** a **$LATEST** (pubblicata $PUBLISHED): \`TRIVY_VERSION\` e \`TRIVY_SHA256\` (dal file \`trivy_${LATEST}_checksums.txt\` della release) in $FILES.
+
+          Release notes: https://github.com/aquasecurity/trivy/releases/tag/v$LATEST
+
+          Nessun auto-merge: leggere le release notes e mergiare a mano (\`gh pr merge <n> --auto\`) se i check sono verdi.
+
+          _PR aperta da \`trivy-version-check.yml\`._
+          EOF
+          )")
+          echo "PR: $url" >> "$GITHUB_STEP_SUMMARY"
