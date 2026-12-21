@@ -9,7 +9,7 @@ body.plancia {
 	/* fasce blu (testata, pagine secondarie, Assistenza) e loro bottoni bianchi; --p-on-fill = testo sui fondi pieni (blu, rosso, verde) */
 	--p-band-1: light-dark(#0b3a7e, #0a2350); --p-band-2: light-dark(#1565c0, #0f3a78); --p-band-3: light-dark(#1e88e5, #16509a); --p-on-fill: light-dark(#fff, #fff);
 	--p-band-cta-bg: light-dark(#fff, #e6edf8); --p-band-cta-hover: light-dark(#eff6ff, #d4e0f2); --p-band-cta-text: light-dark(#1565c0, #0f3a78); --p-band-cta-text-2: light-dark(#0b3a7e, #0a2350);
-	--p-page: var(--p-elev-0); --p-text: light-dark(#101828, #e8ecf3); --p-text-2: light-dark(#344054, #c3cbd8); --p-text-3: light-dark(#667085, #98a3b5); --p-text-4: light-dark(#98a2b3, #7a879b);
+	--p-page: var(--p-elev-0); --p-text: light-dark(#101828, #e8ecf3); --p-text-2: light-dark(#344054, #c3cbd8); --p-text-3: light-dark(#667085, #98a3b5); --p-text-4: light-dark(#626e84, #8f9aaa);
 	--p-surface: var(--p-elev-1); --p-surface-2: light-dark(#f2f4f7, #1f2838); --p-badge-bg: light-dark(#eef1f5, #232c3c);
 	--p-line: light-dark(#e4e7ec, #2a3446); --p-line-2: light-dark(#d0d5dd, #3a4558); --p-field-line: light-dark(#8090a6, #7d8ca5); --p-field-bg: light-dark(#fff, #111827);
 	--p-shadow: 0 1px 2px light-dark(rgba(16, 24, 40, .06), rgba(0, 0, 0, .4)), 0 1px 3px light-dark(rgba(16, 24, 40, .08), transparent), 0 0 0 1px light-dark(transparent, #232c3c);

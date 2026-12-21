@@ -136,3 +136,15 @@ func TestPlanciaContrast(t *testing.T) {
 		}
 	}
 }
+
+// --p-text-4 è testo in .foot (pagina), .chat-logout (dialog chat = livello 3), .badge (--p-badge-bg); il toast (livello 4) non lo usa.
+func TestPlanciaText4Contrast(t *testing.T) {
+	tok := planciaTokens(t)
+	for theme, idx := range map[string]int{"chiaro": 0, "scuro": 1} {
+		for _, bg := range []string{"--p-page", "--p-elev-1", "--p-elev-2", "--p-elev-3", "--p-badge-bg"} {
+			if c := contrast(t, tok["--p-text-4"][idx], tok[bg][idx]); c < 4.5 {
+				t.Errorf("%s: --p-text-4 su %s = %.2f:1, servono 4.5:1", theme, bg, c)
+			}
+		}
+	}
+}
