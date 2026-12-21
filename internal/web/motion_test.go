@@ -97,3 +97,82 @@ func TestMotionDurationRegexRejectsLong(t *testing.T) {
 		}
 	}
 }
+
+func TestMotionJS(t *testing.T) {
+	read := func(p string) string {
+		t.Helper()
+		b, err := os.ReadFile("../../web/" + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+
+	// motion.js nella plancia, prima degli altri script, mai nell'admin.
+	s, _ := newTestServer(t, nil)
+	body := do(t, s, "GET", "/", nil, nil, nil).Body.String()
+	tag := `<script src="/static/js/motion.js" defer></script>`
+	i, j := strings.Index(body, tag), strings.Index(body, `/static/js/dashboard.js`)
+	if i < 0 || j < 0 || i > j {
+		t.Errorf("plancia_head: motion.js (defer) va incluso prima di dashboard.js (%d, %d)", i, j)
+	}
+	if b := do(t, s, "GET", "/admin/login", nil, nil, nil).Body.String(); strings.Contains(b, "motion.js") {
+		t.Error("admin_login: motion.js è solo della plancia")
+	}
+	if strings.Contains(read("templates/admin_base.html"), "motion.js") {
+		t.Error("admin_base: motion.js è solo della plancia")
+	}
+
+	js := read("static/js/motion.js")
+	if !regexp.MustCompile(`window\.CPMotion\s*=`).MatchString(js) {
+		t.Error("motion.js: manca window.CPMotion")
+	}
+	for _, f := range []string{"openDialog", "closeDialog", "rubberBand", "slide"} {
+		if !regexp.MustCompile(`\b` + f + `\s*[:(,]`).MatchString(js) {
+			t.Errorf("motion.js: CPMotion.%s mancante", f)
+		}
+	}
+	for _, want := range []string{`"pagereveal"`, `"pageswap"`, "navigation.activation", "tema-in-cambio", "transformOrigin", `"cancel"`, "prefers-reduced-motion"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("motion.js: manca %s", want)
+		}
+	}
+
+	// Transizioni tra documenti: solo in motion.css (l'admin non lo carica).
+	css := read("static/css/motion.css")
+	if !regexp.MustCompile(`@view-transition\s*\{\s*navigation:\s*auto;\s*\}`).MatchString(css) {
+		t.Error("motion.css: manca @view-transition { navigation: auto; }")
+	}
+	for _, f := range []string{"static/css/app.css", "static/css/plancia.css"} {
+		if strings.Contains(read(f), "@view-transition") {
+			t.Errorf("%s: @view-transition sta solo in motion.css", f)
+		}
+	}
+	for _, want := range []string{"view-transition-name: testata", "[data-dir=indietro]", "::view-transition-old(root)", "::view-transition-new(root)", ".rb-active", ".rb-release"} {
+		if !strings.Contains(css, want) {
+			t.Errorf("motion.css: manca %s", want)
+		}
+	}
+
+	// Nessun showModal()/close() diretto sui dialog fuori da motion.js.
+	direct := regexp.MustCompile(`\.(showModal|close)\(`)
+	for _, f := range []string{"dashboard.js", "notifiche.js", "ticket.js", "chat.js"} {
+		src := strings.ReplaceAll(read("static/js/"+f), "es.close()", "") // EventSource, non un dialog
+		for _, m := range direct.FindAllString(src, -1) {
+			t.Errorf("%s: %s diretto, passare da CPMotion", f, m)
+		}
+	}
+
+	dash := read("static/js/dashboard.js")
+	if !regexp.MustCompile(`CPMotion\.openDialog\(next\)`).MatchString(dash) {
+		t.Error("dashboard.js: l'urgente al caricamento si apre con CPMotion.openDialog(next), senza origine (centro)")
+	}
+	if !strings.Contains(dash, "CPMotion.slide(") {
+		t.Error("dashboard.js: carosello e calendario scorrono con CPMotion.slide")
+	}
+
+	cal := regexp.MustCompile(`hx-get="/partials/calendario\?mese=[^"]*"[^>]*hx-swap="outerHTML transition:true"`)
+	if n := len(cal.FindAllString(read("templates/partials_dashboard.html"), -1)); n != 2 {
+		t.Errorf("partials_dashboard: %d bottoni del mese con transition:true, ne servono 2", n)
+	}
+}

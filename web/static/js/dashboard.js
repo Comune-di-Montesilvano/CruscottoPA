@@ -341,7 +341,9 @@
 		const state = { index: 0, paused: false, hover: false, expanded: false, timer: null, currentId: null };
 		root.classList.add("js-on");
 
-		function show(i) {
+		// dir: "next"/"prev" scorre nella direzione (frecce, rotazione); senza
+		// (refresh HTMX ogni 5 minuti) sostituisce senza scorrimento.
+		function show(i, dir) {
 			// Cambiando avviso si richiude quello espanso.
 			root.querySelectorAll(".news-expand[open]").forEach((d) => { d.open = false; });
 			state.index = (i + cards.length) % cards.length;
@@ -349,6 +351,7 @@
 			dots.forEach((d, k) => d.classList.toggle("on", k === state.index));
 			if (counter) counter.textContent = `${state.index + 1} di ${cards.length}`;
 			state.currentId = cards[state.index].dataset.alert;
+			if (dir && cards.length > 1) CPMotion.slide(cards[state.index], dir);
 		}
 
 		// Dopo un aggiornamento HTMX si riparte dall'avviso che era visibile.
@@ -356,13 +359,13 @@
 
 		if (cards.length > 1 && !reduceMotion) {
 			state.timer = setInterval(() => {
-				if (!state.paused && !state.hover && !state.expanded && !document.body.classList.contains("personalizza")) show(state.index + 1);
+				if (!state.paused && !state.hover && !state.expanded && !document.body.classList.contains("personalizza")) show(state.index + 1, "next");
 			}, ROTATE_MS);
 		} else if (pauseBtn) {
 			pauseBtn.hidden = true;
 		}
-		root.querySelector("[data-prev]")?.addEventListener("click", () => show(state.index - 1));
-		root.querySelector("[data-next]")?.addEventListener("click", () => show(state.index + 1));
+		root.querySelector("[data-prev]")?.addEventListener("click", () => show(state.index - 1, "prev"));
+		root.querySelector("[data-next]")?.addEventListener("click", () => show(state.index + 1, "next"));
 		pauseBtn?.addEventListener("click", () => {
 			state.paused = !state.paused;
 			pauseBtn.textContent = state.paused ? "▶" : "❚❚";
@@ -434,8 +437,8 @@
 		root.addEventListener("focusin", () => { state.hover = true; });
 		root.addEventListener("focusout", () => { state.hover = false; });
 		root.addEventListener("keydown", (e) => {
-			if (e.key === "ArrowLeft") show(state.index - 1);
-			else if (e.key === "ArrowRight") show(state.index + 1);
+			if (e.key === "ArrowLeft") show(state.index - 1, "prev");
+			else if (e.key === "ArrowRight") show(state.index + 1, "next");
 		});
 		carousel = state;
 	}
@@ -468,7 +471,7 @@
 			urgentOpen = false;
 			showUrgents();
 		}, { once: true });
-		next.showModal();
+		CPMotion.openDialog(next); // al caricamento, senza clic: dal centro
 		armRead(next);
 	}
 
@@ -482,6 +485,14 @@
 		if (e.detail.target.id === "alerts") {
 			initCarousel();
 			showUrgents();
+		}
+		// Mese del calendario (hx-swap transition:true): la griglia e il titolo
+		// nuovi scorrono dal lato del bottone premuto.
+		const nav = e.detail.requestConfig?.elt?.closest?.(".cal-nav [data-slide]");
+		const cal = nav && document.getElementById("widget-calendario");
+		if (cal) {
+			CPMotion.slide(cal.querySelector(".cal-grid"), nav.dataset.slide);
+			CPMotion.slide(cal.querySelector(".widget-title"), nav.dataset.slide);
 		}
 	});
 

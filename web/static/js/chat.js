@@ -265,7 +265,7 @@
 	}, POLL_MS);
 
 	function openPanel(who) {
-		if (dialog && !dialog.open) dialog.showModal();
+		if (dialog && !dialog.open) CPMotion.openDialog(dialog);
 		loadList();
 		if (who) openWith(who);
 		else if (!current) { show("list"); search.focus(); }
@@ -454,7 +454,7 @@
 	$("[data-chat-back]").addEventListener("click", () => show("list"));
 	const close = $("[data-chat-close]");
 	close.addEventListener("click", () => {
-		if (dialog) dialog.close(); else location.href = "/";
+		if (dialog) CPMotion.closeDialog(dialog); else location.href = "/";
 	});
 
 	// Accesso con la password di Windows (lo username è quello riconosciuto).

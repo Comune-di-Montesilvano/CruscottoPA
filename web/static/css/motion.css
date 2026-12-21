@@ -11,10 +11,14 @@
 @keyframes mo-toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
 @keyframes mo-pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes mo-settle { 0% { transform: scale(1.06); } 100% { transform: none; } }
-@keyframes mo-dialog-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-@keyframes mo-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.94); } }
+@keyframes mo-dialog-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes mo-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.9); } }
 @keyframes mo-slide-next { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 @keyframes mo-slide-prev { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes mo-page-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes mo-page-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes mo-page-out-back { to { opacity: 0; transform: translateY(6px); } }
+@keyframes mo-page-in-back { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes mo-open-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
 
 /* ── Pressione: scala .94, rilascio a molla ────────── */
@@ -31,8 +35,13 @@ body.personalizza .tile:hover:not(.open) { background: color-mix(in srgb, var(--
 .tile-badge .material-icons { transition: transform var(--motion-base) var(--ease-spring); }
 
 /* ── Tendine e popover: entrano da -4px, escono più brevi ── */
-.pop:popover-open, .search-results:not([hidden]) { animation: mo-drop-in var(--motion-base) var(--ease-out); }
-.pop.is-leaving, .search-results.is-leaving { animation: mo-drop-out var(--motion-fast) var(--ease-out) forwards; pointer-events: none; }
+.search-results:not([hidden]) { animation: mo-drop-in var(--motion-base) var(--ease-out); }
+.search-results.is-leaving { animation: mo-drop-out var(--motion-fast) var(--ease-out) forwards; pointer-events: none; }
+/* Popover nativo del calendario: entrata e uscita solo CSS (@starting-style e
+   transizione discreta di display/overlay: resta visibile finché sfuma). */
+.pop { opacity: 0; transform: translateY(-4px); transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), overlay var(--motion-fast) allow-discrete, display var(--motion-fast) allow-discrete; }
+.pop:popover-open { opacity: 1; transform: none; transition-duration: var(--motion-base); }
+@starting-style { .pop:popover-open { opacity: 0; transform: translateY(-4px); } }
 
 /* ── Toast: da destra a molla ───────────────────────── */
 .chat-toast:not([hidden]) { animation: mo-toast-in var(--motion-enter) var(--ease-spring); }
@@ -44,6 +53,24 @@ dialog.is-leaving { animation: mo-dialog-out var(--motion-base) var(--ease-out) 
 dialog.is-entering::backdrop { animation: mo-fade var(--motion-base) var(--ease-out); }
 dialog.is-leaving::backdrop { animation: mo-fade var(--motion-base) var(--ease-out) reverse forwards; }
 @keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Elastico ai limiti dello scorrimento (motion.js, --rb al massimo 12px) ── */
+.rb-active > *, .rb-release > * { transform: translateY(var(--rb, 0px)); }
+.rb-release > * { transition: transform 480ms var(--ease-spring); }
+
+/* ── Transizioni tra le pagine della plancia ───────── */
+/* Solo qui (motion.css è della plancia): l'admin non le ha. La testata resta
+   ferma; la pagina vecchia sfuma salendo di 6px, la nuova entra salendo di
+   10px; data-dir=indietro (motion.js) inverte. Le regole valgono solo con
+   data-dir, messo da motion.js per la durata della transizione tra pagine:
+   le View Transitions dentro la pagina (calendario, tema) non le ereditano. */
+@view-transition { navigation: auto; }
+header.hero { view-transition-name: testata; }
+html[data-dir]:not(.tema-in-cambio)::view-transition-old(root) { animation: mo-page-out var(--motion-base) var(--ease-out) both; }
+html[data-dir]:not(.tema-in-cambio)::view-transition-new(root) { animation: mo-page-in var(--motion-enter) var(--ease-out) both; }
+html[data-dir=indietro]:not(.tema-in-cambio)::view-transition-old(root) { animation-name: mo-page-out-back; }
+html[data-dir=indietro]:not(.tema-in-cambio)::view-transition-new(root) { animation-name: mo-page-in-back; }
+html[data-dir]::view-transition-group(testata) { animation-duration: var(--motion-enter); animation-timing-function: var(--ease-out); }
 
 /* ── Scorrimenti (carosello, pagine): entrano dal lato di arrivo ── */
 .cp-dir-next { animation: mo-slide-next var(--motion-enter) var(--ease-out); }
@@ -76,4 +103,9 @@ dialog.ticket textarea:focus, dialog.ticket input:not([type=file]):focus, .reply
 	/* Avviso notifiche: solo dissolvenza e alone, resta attivo (vedi plancia.css) */
 	.notify-off { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
 	body.personalizza .tile { animation: none !important; }
+	/* Niente transizioni tra le pagine (le salta anche motion.js) né elastico.
+	   Non un @view-transition annidato qui: Chrome lo rivaluta durante il
+	   caricamento e annulla le transizioni anche senza riduci movimento. */
+	::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+	.rb-active > *, .rb-release > * { transform: none; }
 }
