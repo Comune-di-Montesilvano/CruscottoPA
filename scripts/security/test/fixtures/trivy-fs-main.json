@@ -1,0 +1,74 @@
+{
+ "SchemaVersion": 2,
+ "ArtifactName": ".",
+ "ArtifactType": "filesystem",
+ "Results": [
+  {
+   "Target": "go.mod",
+   "Class": "lang-pkgs",
+   "Type": "gomod",
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2022-32149",
+     "PkgName": "golang.org/x/text",
+     "InstalledVersion": "v0.3.7",
+     "FixedVersion": "0.3.8",
+     "Severity": "HIGH",
+     "VendorIDs": [
+      "GHSA-69ch-w2m2-3vjp",
+      "GO-2022-1059"
+     ]
+    },
+    {
+     "VulnerabilityID": "CVE-2026-56852",
+     "PkgName": "golang.org/x/text",
+     "InstalledVersion": "v0.3.7",
+     "FixedVersion": "0.39.0",
+     "Severity": "MEDIUM",
+     "VendorIDs": [
+      "GO-2026-5970"
+     ]
+    }
+   ]
+  },
+  {
+   "Target": "tools/go.mod",
+   "Class": "lang-pkgs",
+   "Type": "gomod",
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2099-0201",
+     "PkgName": "golang.org/x/tools",
+     "InstalledVersion": "v0.53.0",
+     "FixedVersion": "0.53.1",
+     "Severity": "CRITICAL",
+     "VendorIDs": [
+      "GO-2099-0201"
+     ]
+    }
+   ]
+  },
+  {
+   "Target": "web/editor/pnpm-lock.yaml",
+   "Class": "lang-pkgs",
+   "Type": "pnpm",
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2099-0301",
+     "PkgName": "prosemirror-example",
+     "InstalledVersion": "1.2.0",
+     "FixedVersion": "1.2.1",
+     "Severity": "HIGH",
+     "VendorIDs": [
+      "GHSA-aaaa-bbbb-cccc"
+     ]
+    }
+   ]
+  },
+  {
+   "Target": "Dockerfile",
+   "Class": "config",
+   "Type": "dockerfile"
+  }
+ ]
+}

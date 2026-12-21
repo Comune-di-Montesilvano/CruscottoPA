@@ -5,26 +5,24 @@
 // riallinea il branch su `--base` prima del commit. Preso da ComunicaPA.
 //
 //   GH_TOKEN=... node scripts/security/gh-commit.mjs --repo owner/name --branch b --base <sha> --message "..."
-//        --allow <percorso> [--allow <percorso> ...]
+//        [--allow <percorso> ...]
+// Senza --allow vale `allowedFiles` di autofix.config.json (file dell'autofix di sicurezza).
 // Stampa lo SHA del commit.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { loadConfig, allowedMatcher } from './config.mjs';
 
-// Solo i file dell'allowlist (`--allow`, `*` = un segmento) possono finire in un commit del
-// bot: un tool di terze parti eseguito durante l'aggiornamento (pnpm, go) che scrivesse
-// altrove (script dei gate, workflow, sorgenti) fa fallire il commit. Allowlist obbligatoria:
-// nessun default che lasci passare tutto.
+export { allowedMatcher };
 
-/** Percorsi con `*` (un solo segmento, senza `/`) → funzione che dice se un file è committabile. */
-export function allowedMatcher(patterns) {
-  const res = patterns.map((p) => new RegExp(`^${p.split('*').map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]+')}$`));
-  return (path) => res.some((re) => re.test(path));
-}
+// Solo i file dell'allowlist (`--allow` o `allowedFiles` della config, `*` = un segmento)
+// possono finire in un commit del bot: un tool di terze parti eseguito durante
+// l'aggiornamento (pnpm, go) che scrivesse altrove (script dei gate, workflow, sorgenti) fa
+// fallire il commit. Un'allowlist vuota è un errore, mai "tutto consentito".
 
 /** Da `git status --porcelain=v1 -z` alle fileChanges di createCommitOnBranch. */
-export function buildFileChanges(statusZ, readFile, allowedFiles) {
+export function buildFileChanges(statusZ, readFile, allowedFiles = loadConfig().allowedFiles) {
   if (!Array.isArray(allowedFiles) || allowedFiles.length === 0) throw new Error('allowlist vuota: passare almeno un --allow');
   const isAllowedPath = allowedMatcher(allowedFiles);
   const parts = statusZ.split('\0').filter(Boolean);
@@ -62,7 +60,7 @@ async function main() {
   } });
   const token = process.env.GH_TOKEN;
   const status = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all'], { encoding: 'utf8' });
-  const fileChanges = buildFileChanges(status, (p) => readFileSync(p), a.allow);
+  const fileChanges = buildFileChanges(status, (p) => readFileSync(p), a.allow.length ? a.allow : undefined);
   if (!fileChanges.additions.length && !fileChanges.deletions.length) throw new Error('nessuna modifica da committare');
 
   // Branch sul commit base (creato o riallineato con force: è un branch del solo bot).

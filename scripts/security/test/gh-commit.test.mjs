@@ -37,9 +37,11 @@ test('file fuori allowlist → errore (mai committati dal bot)', () => {
   assert.throws(() => buildFileChanges(' D internal/web/server.go\0', read, ALLOW), /fuori allowlist/);
 });
 
-test('allowlist vuota o assente → errore, mai "tutto consentito"', () => {
+test('allowlist vuota → errore, mai "tutto consentito"; assente → allowedFiles della config', () => {
   assert.throws(() => buildFileChanges(' M go.mod\0', read, []), /allowlist vuota/);
-  assert.throws(() => buildFileChanges(' M go.mod\0', read), /allowlist vuota/);
+  assert.equal(buildFileChanges(' M go.mod\0 M tools/go.sum\0 M web/editor/pnpm-lock.yaml\0 M Dockerfile\0', read).additions.length, 4);
+  assert.throws(() => buildFileChanges(' M .github/workflows/release.yml\0', read), /fuori allowlist/);
+  assert.throws(() => buildFileChanges(' M internal/web/server.go\0', read), /fuori allowlist/);
 });
 
 test('allowedMatcher: * = un solo segmento, nient\'altro', () => {
