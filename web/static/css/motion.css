@@ -64,7 +64,7 @@ body.personalizza .tile.settle { animation: mo-settle var(--motion-enter) var(--
 .chat-visibility input[type=checkbox]:focus-visible { outline: 3px solid var(--p-focus); outline-offset: 2px; }
 /* Textarea dei ticket e delle risposte: il focus accende il bordo e l'alone */
 dialog.ticket textarea, dialog.ticket input:not([type=file]), .reply textarea { transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
-dialog.ticket textarea:focus, dialog.ticket input:not([type=file]):focus { outline: none; border-color: var(--p-focus); box-shadow: 0 0 0 3px var(--p-focus-soft); }
+dialog.ticket textarea:focus, dialog.ticket input:not([type=file]):focus, .reply textarea:focus { outline: none; border-color: var(--p-focus); box-shadow: 0 0 0 3px var(--p-focus-soft); }
 
 /* ── Riduci movimento: nessuna animazione né transizione ── */
 @media (prefers-reduced-motion: reduce) {

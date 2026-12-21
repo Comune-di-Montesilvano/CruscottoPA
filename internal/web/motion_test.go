@@ -42,7 +42,7 @@ func TestMotionCSS(t *testing.T) {
 	i := strings.Index(css, "@media (prefers-reduced-motion: reduce)")
 	block := css[i:]
 	for _, p := range []string{"animation-duration", "transition-duration"} {
-		if !regexp.MustCompile(p + `:\s*0?\.?\d*0?1ms\s*!important`).MatchString(block) {
+		if !regexp.MustCompile(p+`:\s*(0?\.0*1|1)ms\s*!important`).MatchString(block) {
 			t.Errorf("motion.css: nel blocco reduced-motion manca %s <= 1ms !important", p)
 		}
 	}
@@ -80,6 +80,20 @@ func TestMotionCSS(t *testing.T) {
 	for _, want := range []string{".is-entering", ".is-leaving", ".cp-dir-next", ".cp-dir-prev", ".badge.just-earned"} {
 		if !strings.Contains(css, want) {
 			t.Errorf("motion.css: manca la classe %s", want)
+		}
+	}
+}
+
+func TestMotionDurationRegexRejectsLong(t *testing.T) {
+	re := regexp.MustCompile(`animation-duration:\s*(0?\.0*1|1)ms\s*!important`)
+	for _, ok := range []string{"animation-duration: .01ms !important", "animation-duration: 1ms !important"} {
+		if !re.MatchString(ok) {
+			t.Errorf("%q deve passare", ok)
+		}
+	}
+	for _, bad := range []string{"animation-duration: 101ms !important", "animation-duration: 11ms !important", "animation-duration: 1001ms !important"} {
+		if re.MatchString(bad) {
+			t.Errorf("%q deve fallire", bad)
 		}
 	}
 }

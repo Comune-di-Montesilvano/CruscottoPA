@@ -266,7 +266,6 @@ dialog.urgent::backdrop { background: var(--p-urgent-backdrop); }
 /* ── Tile ─────────────────────────────────────────────── */
 .tile { position: relative; border-radius: 18px; min-height: 88px; background: color-mix(in srgb, var(--c) 15%, var(--tile-base)); }
 .tile:hover, .tile:focus-within { box-shadow: 0 12px 26px color-mix(in srgb, var(--p-shadow-c) 16%, transparent); }
-.tile:hover:not(.open) { transform: translateY(-2px); }
 /* Aperta, la card esce dalla griglia e copre ciò che sta sotto: la tile resta
    alta com'era (altezza fissata da dashboard.js), nulla si sposta. */
 .tile { display: flex; flex-direction: column; }
@@ -563,7 +562,6 @@ dialog.ticket .ticket-remove { border: 0; padding: 0 .3rem; background: none; fo
 .reply { background: var(--p-surface); border-radius: 16px; box-shadow: var(--p-shadow); padding: 1rem 1.1rem; margin-left: 2.8rem; }
 .reply-label { display: block; font-weight: 600; color: var(--p-text-2); margin-bottom: .45rem; }
 .reply textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; padding: .6rem .7rem; border: 1px solid var(--p-field-line); border-radius: 10px; background: var(--p-field-bg); color: var(--p-text); resize: vertical; min-height: 5.5rem; }
-.reply textarea:focus { outline: 2px solid var(--p-blue-3); outline-offset: 1px; border-color: transparent; }
 .reply-files { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: .4rem; }
 .reply-files li { display: inline-flex; align-items: center; gap: .2rem; background: var(--p-page); border-radius: 999px; padding: .15rem .3rem .15rem .7rem; font-size: .82rem; }
 .reply-actions { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-top: .7rem; }
