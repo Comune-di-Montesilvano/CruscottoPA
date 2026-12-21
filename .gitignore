@@ -29,6 +29,9 @@ cruscottopa
 go.work
 /.devcache/
 
+# CI: cache di Trivy e file di lavoro di security-autofix.yml (mai nei commit dell'autofix)
+/.cache/
+
 # IDE / tool
 .vscode/
 .idea/

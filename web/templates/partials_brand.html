@@ -6,5 +6,8 @@
 {{/* Il nome, quando c'è, è scritto accanto al logo: alt vuoto per non farlo leggere due volte. */}}
 {{define "ente_logo"}}{{with ente}}{{if .LogoFile}}<img class="ente-logo" src="/uploads/branding/{{.LogoFile}}" alt="{{if not .EnteName}}Logo dell'ente{{end}}">{{end}}{{end}}{{end}}
 
-{{/* Logo CruscottoPA per fondi chiari; col tema scuro del sistema passa alla versione per fondi scuri. Argomento: classe dell'<img>. */}}
-{{define "logo_light_dark"}}<picture><source srcset="/static/img/logo-on-dark.svg" media="(prefers-color-scheme: dark)"><img class="{{.}}" src="/static/img/logo-on-light.svg" alt=""></picture>{{end}}
+{{/* Logo CruscottoPA per fondi chiari e per fondi scuri: app.css mostra quello del tema effettivo (data-tema o, in automatico, il sistema). Argomento: classe dell'<img>. */}}
+{{define "logo_light_dark"}}<img class="{{.}} logo-light" src="/static/img/logo-on-light.svg" alt=""><img class="{{.}} logo-dark" src="/static/img/logo-on-dark.svg" alt="">{{end}}
+
+{{/* Selettore del tema (plancia). Tutte le scelte nascono non selezionate: withTheme (theme.go) marca quella del cookie. tema.js lo rende interattivo. */}}
+{{define "tema_switch"}}<div class="tema-switch" role="radiogroup" aria-label="Tema"><span class="tema-switch-thumb" aria-hidden="true"></span><button type="button" role="radio" data-tema-scelta="auto" aria-checked="false" tabindex="-1" aria-label="Automatico (come il computer)" title="Automatico (come il computer)"><span class="material-icons" aria-hidden="true">desktop_windows</span></button><button type="button" role="radio" data-tema-scelta="chiaro" aria-checked="false" tabindex="-1" aria-label="Chiaro" title="Chiaro"><span class="material-icons" aria-hidden="true">light_mode</span></button><button type="button" role="radio" data-tema-scelta="scuro" aria-checked="false" tabindex="-1" aria-label="Scuro" title="Scuro"><span class="material-icons" aria-hidden="true">dark_mode</span></button></div>{{end}}

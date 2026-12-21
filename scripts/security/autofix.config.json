@@ -1,0 +1,17 @@
+{
+  "pnpmDirs": ["web/editor"],
+  "goDirs": [".", "tools"],
+  "dockerfiles": {
+    "cruscottopa": "Dockerfile"
+  },
+  "allowedFiles": [
+    "go.mod",
+    "go.sum",
+    "tools/go.mod",
+    "tools/go.sum",
+    "web/editor/package.json",
+    "web/editor/pnpm-lock.yaml",
+    "web/editor/pnpm-workspace.yaml",
+    "Dockerfile"
+  ]
+}

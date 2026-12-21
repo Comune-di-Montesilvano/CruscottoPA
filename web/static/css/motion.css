@@ -1,0 +1,155 @@
+/* Movimento della plancia (solo pagine con plancia_head, dopo plancia.css).
+   Token in app.css (--motion-*, --ease-*). Si animano solo transform e opacity;
+   le classi di stato (.is-entering, .is-leaving, .cp-dir-next/.cp-dir-prev,
+   .badge.just-earned) le mette motion.js. Con prefers-reduced-motion tutto si
+   spegne in un unico blocco, in fondo. */
+
+/* ── Keyframes ─────────────────────────────────────── */
+@keyframes mo-drop-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes mo-drop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-4px); } }
+@keyframes mo-toast-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes mo-toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
+@keyframes mo-pop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes mo-settle { 0% { transform: scale(1.06); } 100% { transform: none; } }
+@keyframes mo-dialog-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes mo-dialog-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.9); } }
+@keyframes mo-slide-next { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes mo-slide-prev { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes mo-page-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes mo-page-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes mo-page-out-back { to { opacity: 0; transform: translateY(6px); } }
+@keyframes mo-page-in-back { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes mo-open-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ── Pressione: scala .94, rilascio a molla ────────── */
+/* Solo transform. I bottoni con una transition propria (classe) la tengono. */
+button, .pill, .link-btn, .tile-main { transition: transform var(--motion-enter) var(--ease-spring); }
+button:active:not(:disabled), .pill:active, .link-btn:active, .tile-main:active { transform: scale(.94); transition-duration: 80ms; transition-timing-function: var(--ease-out); }
+body.personalizza .tile-main:active { transform: none; }
+
+/* ── Tile: si solleva (livello 2) e si apre a molla ── */
+.tile { transition: transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out); }
+.tile:hover:not(.open) { transform: translateY(-2px); background: color-mix(in srgb, var(--c) 15%, var(--p-elev-2)); }
+body.personalizza .tile:hover:not(.open) { background: color-mix(in srgb, var(--c) 15%, var(--tile-base)); }
+.tile.open .tile-card { animation: mo-open-in var(--motion-enter) var(--ease-spring); }
+.tile-badge .material-icons { transition: transform var(--motion-base) var(--ease-spring); }
+
+/* ── Tendine e popover: entrano da -4px, escono più brevi ── */
+.search-results:not([hidden]) { animation: mo-drop-in var(--motion-base) var(--ease-out); }
+.search-results.is-leaving { animation: mo-drop-out var(--motion-fast) var(--ease-out) forwards; pointer-events: none; }
+/* Popover nativo del calendario: entrata e uscita solo CSS (@starting-style e
+   transizione discreta di display/overlay: resta visibile finché sfuma). */
+.pop { opacity: 0; transform: translateY(-4px); transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out), overlay var(--motion-fast) allow-discrete, display var(--motion-fast) allow-discrete; }
+.pop:popover-open { opacity: 1; transform: none; transition-duration: var(--motion-base); }
+@starting-style { .pop:popover-open { opacity: 0; transform: translateY(-4px); } }
+
+/* ── Toast: da destra a molla ───────────────────────── */
+.chat-toast:not([hidden]) { animation: mo-toast-in var(--motion-enter) var(--ease-spring); }
+.chat-toast.is-leaving { animation: mo-toast-out var(--motion-base) var(--ease-out) forwards; pointer-events: none; }
+
+/* ── Conferma a due clic (motion.js armConfirm) ─────── */
+/* Bolla fissa (z-index alto), sopra il bottone: il bottone non cambia
+   misura, gli altri non si spostano; solo colori nel bottone armato. */
+@keyframes mo-arm-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes mo-arm-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.cp-arm-bubble { position: fixed; z-index: 10000; inset: auto; margin: 0; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: .65rem .85rem .8rem; border: 1px solid var(--p-red-solid); border-radius: 12px; background: var(--p-elev-4); color: var(--p-text); box-shadow: var(--p-shadow); overflow: hidden; font-size: .85rem; line-height: 1.4; text-align: left; }
+.cp-arm-bubble { animation: mo-drop-in var(--motion-base) var(--ease-out); }
+.cp-arm-bubble p { margin: 0; }
+.cp-arm-q { font-weight: 700; color: var(--p-red-text); }
+.cp-arm-w { margin-top: .2rem; }
+.cp-arm-hint { margin-top: .35rem; font-size: .78rem; color: var(--p-text-2); }
+.cp-arm-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--p-red-solid); transform-origin: left; }
+.cp-arm-bubble.is-arming .cp-arm-bar { animation: mo-arm-fill var(--arm-delay) linear forwards; opacity: .45; }
+.cp-arm-bubble.is-ready .cp-arm-bar { animation: mo-arm-drain var(--arm-timeout) linear forwards; }
+.cp-arm-bubble.is-paused .cp-arm-bar { animation-play-state: paused; }
+.cp-armed { background: var(--p-red-solid) !important; color: var(--p-on-fill) !important; border-radius: 8px; box-shadow: 0 0 0 .2em var(--p-red-solid); }
+.cp-armed:focus-visible { outline: 3px solid var(--p-focus); outline-offset: 3px; }
+
+/* ── Messaggi in pila (motion.js toast) ─────────────── */
+.cp-toasts { position: fixed; inset: auto 1rem 1rem auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; width: min(380px, calc(100vw - 2rem)); display: flex; flex-direction: column; gap: .6rem; }
+.cp-toasts:not(:popover-open) { display: none; }
+.cp-toast { display: flex; align-items: flex-start; gap: .6rem; padding: .75rem .6rem .75rem .9rem; background: var(--p-elev-4); color: var(--p-text); border: 1px solid var(--p-line); border-top-color: var(--p-elev-edge-b); border-left: 4px solid var(--p-blue-solid); border-radius: 12px; box-shadow: var(--p-shadow); font-size: .88rem; line-height: 1.4; animation: mo-toast-in var(--motion-enter) var(--ease-spring); }
+.cp-toast.seen { animation: none; }
+.cp-toast-error { border-left-color: var(--p-red-solid); }
+.cp-toast.is-leaving { animation: mo-toast-out var(--motion-base) var(--ease-out) forwards; pointer-events: none; }
+.cp-toast-text { margin: 0; flex: 1; min-width: 0; }
+.cp-toast-x { flex: none; border: 0; background: transparent; color: var(--p-text-2); font: inherit; font-size: 1.3rem; line-height: 1; width: 1.8rem; height: 1.8rem; border-radius: 50%; cursor: pointer; }
+.cp-toast-x:hover { background: var(--p-elev-2); color: var(--p-text); }
+.cp-toast-x:focus-visible { outline: 3px solid var(--p-focus); outline-offset: 1px; }
+
+/* ── Finestre (dialog) e avvisi urgenti ─────────────── */
+dialog.is-entering { animation: mo-dialog-in var(--motion-enter) var(--ease-spring); }
+dialog.is-leaving { animation: mo-dialog-out var(--motion-base) var(--ease-out) forwards; }
+dialog.is-entering::backdrop { animation: mo-fade var(--motion-base) var(--ease-out); }
+dialog.is-leaving::backdrop { animation: mo-fade var(--motion-base) var(--ease-out) reverse forwards; }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Elastico ai limiti dello scorrimento (motion.js, --rb al massimo 12px) ── */
+.rb-active > *, .rb-release > * { transform: translateY(var(--rb, 0px)); }
+.rb-release > * { transition: transform 480ms var(--ease-spring); }
+/* Pagina intera (body), solo rotella e trackpad: si spostano i figli di body,
+   mai dialog e popover (top layer) né script. Si sceglie per input
+   (html.cp-touch da motion.js, anche sui portatili touch): con rotella o
+   trackpad il rimbalzo nativo si spegne, altrimenti i due si sommano (come
+   nel backoffice); al dito resta il nativo (trascina giù per ricaricare,
+   rimbalzo di iOS) e i contenitori interni con elastico non passano il tiro
+   alla pagina (niente ricarica da dentro la chat). Alla rotella il passaggio
+   alla pagina resta (pageCanScroll in motion.js). */
+body.rb-page-active > :not(dialog, script, [popover], .cp-arm-bubble), body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transform: translateY(var(--rb, 0px)); }
+body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transition: transform 480ms var(--ease-spring); }
+html:not(.cp-touch), html:not(.cp-touch) body { overscroll-behavior-y: none; }
+html.cp-touch :is(.chat-msgs-wrap, .search-results, [data-elastico]) { overscroll-behavior-y: contain; }
+
+/* ── Transizioni tra le pagine della plancia ───────── */
+/* Solo qui (motion.css è della plancia): l'admin non le ha. La testata resta
+   ferma; la pagina vecchia sfuma salendo di 6px, la nuova entra salendo di
+   10px; data-dir=indietro (motion.js) inverte. Le regole valgono solo con
+   data-dir, messo da motion.js per la durata della transizione tra pagine:
+   le View Transitions dentro la pagina (calendario, tema) non le ereditano. */
+@view-transition { navigation: auto; }
+header.hero { view-transition-name: testata; }
+html[data-dir]:not(.tema-in-cambio)::view-transition-old(root) { animation: mo-page-out var(--motion-base) var(--ease-out) both; }
+html[data-dir]:not(.tema-in-cambio)::view-transition-new(root) { animation: mo-page-in var(--motion-enter) var(--ease-out) both; }
+html[data-dir=indietro]:not(.tema-in-cambio)::view-transition-old(root) { animation-name: mo-page-out-back; }
+html[data-dir=indietro]:not(.tema-in-cambio)::view-transition-new(root) { animation-name: mo-page-in-back; }
+html[data-dir]::view-transition-group(testata) { animation-duration: var(--motion-enter); animation-timing-function: var(--ease-out); }
+
+/* ── Scorrimenti (carosello, pagine): entrano dal lato di arrivo ── */
+.cp-dir-next { animation: mo-slide-next var(--motion-enter) var(--ease-out); }
+.cp-dir-prev { animation: mo-slide-prev var(--motion-enter) var(--ease-out); }
+
+/* ── Spilla appena presa: pop a molla, una volta ────── */
+.badge.just-earned { animation: mo-pop var(--motion-enter) var(--ease-spring); }
+
+/* ── Personalizza: al rilascio la tile si assesta a molla ── */
+body.personalizza .tile.settle { animation: mo-settle var(--motion-enter) var(--ease-spring); }
+
+/* ── Controlli dei form ─────────────────────────────── */
+/* Casella della chat: stessa dimensione della nativa, spunta che scatta (solo transform). */
+.chat-visibility input[type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 1rem; height: 1rem; margin: 0; border: 1.5px solid var(--p-field-line); border-radius: 4px; background: var(--p-field-bg); cursor: pointer; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out); }
+.chat-visibility input[type=checkbox]::before { content: ""; position: absolute; inset: 1px; background: var(--p-on-fill); clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%); transform: scale(0); transition: transform var(--motion-base) var(--ease-spring); }
+.chat-visibility input[type=checkbox]:checked { background: var(--p-blue-solid); border-color: var(--p-blue-solid); }
+.chat-visibility input[type=checkbox]:checked::before { transform: scale(1); }
+.chat-visibility input[type=checkbox]:focus-visible { outline: 3px solid var(--p-focus); outline-offset: 2px; }
+/* Textarea dei ticket e delle risposte: il focus accende il bordo e l'alone */
+dialog.ticket textarea, dialog.ticket input:not([type=file]), .reply textarea { transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+dialog.ticket textarea:focus, dialog.ticket input:not([type=file]):focus, .reply textarea:focus { outline: none; border-color: var(--p-focus); box-shadow: 0 0 0 3px var(--p-focus-soft); }
+
+/* ── Riduci movimento: nessuna animazione né transizione ── */
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+	button:active:not(:disabled), .pill:active, .link-btn:active, .tile-main:active, .tile:hover:not(.open) { transform: none; }
+	/* «Ho letto» non si riempie più: la dicitura lo dice. */
+	.news-read.waiting::after, .urgent-foot button[data-read].waiting::after { content: " (fra poco)"; }
+	.news-read.waiting, .urgent-foot button[data-read].waiting { animation: none !important; }
+	/* Avviso notifiche: solo dissolvenza e alone, resta attivo (vedi plancia.css) */
+	.notify-off { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
+	body.personalizza .tile { animation: none !important; }
+	/* Niente transizioni tra le pagine (le salta anche motion.js) né elastico.
+	   Non un @view-transition annidato qui: Chrome lo rivaluta durante il
+	   caricamento e annulla le transizioni anche senza riduci movimento. */
+	::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+	/* Conferma a due clic: pausa e scadenza restano (sicurezza), la barra è ferma e piena. */
+	.cp-arm-bubble .cp-arm-bar { animation: none !important; transform: none; opacity: 1; }
+	.rb-active > *, .rb-release > *, body.rb-page-active > :not(dialog, script, [popover], .cp-arm-bubble), body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transform: none; }
+}

@@ -1,75 +1,182 @@
-name: Build & Push Container
+name: Build & Push immagine
+# Modello ComunicaPA (release.yml), ridotto a un'immagine. Flusso:
+#   setup (modo + controllo cause) → build-push (push solo per digest, Trivy, SBOM,
+#   attestazioni, firma cosign) → smoke (container avviato dal digest) → publish (tag) →
+#   github-release (solo tag vX.Y.Z).
+# Nessun tag si sposta finche' scansione, firma e smoke test non sono passati: un'immagine
+# scartata resta un digest orfano (ghcr-cleanup.yml) e `latest` resta quello precedente.
+# Si collauda solo con dispatch su main dopo il merge (`dry_run=true` per il controllo cause).
 
 on:
   push:
-    tags:
-      - '*'
+    tags: ['v*']
+  # Controllo giornaliero di main (04:30 UTC, dopo il giro Dependabot delle 01:00 e la coda):
+  # ricostruisce SOLO `latest` (+ `latest-YYYYMMDD`) e solo su causa reale
+  # (scripts/rebuild-check.sh): commit su main dopo la revision di latest, patch Alpine
+  # disponibili, CVE HIGH/CRITICAL con fix. Nessuna causa → latest e il suo digest restano.
+  # Non tocca i tag vX.Y.Z (li crea solo il maintainer).
+  schedule:
+    - cron: "30 4 * * *"
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Tag versione da pubblicare (es. 0.1.0)'
-        required: false
-        default: 'latest'
+      rebuild_latest:
+        description: "Rebuild forzato di latest da main, senza controllo delle cause"
+        type: boolean
+        default: true
+      dry_run:
+        description: "Solo il controllo cause dello schedule: stampa l'esito, nessun rebuild"
+        type: boolean
+        default: false
 
-env:
-  REGISTRY: ghcr.io
-  # GHCR/OCI richiedono nomi immagine minuscoli (l'org GitHub è "Comune-di-Montesilvano").
-  IMAGE_NAME: comune-di-montesilvano/cruscottopa
-
+# Mai cancel-in-progress: un push a ghcr interrotto a meta' puo' lasciare un manifest
+# incompleto — run concorrenti si accodano invece di accavallarsi.
 concurrency:
-  group: release-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+# Permessi minimi a livello di workflow, quelli di scrittura solo nei job che li usano.
+permissions:
+  contents: read
+
+env:
+  # GHCR/OCI richiedono nomi immagine minuscoli (l'org GitHub e' "Comune-di-Montesilvano").
+  IMAGE: ghcr.io/comune-di-montesilvano/cruscottopa
+  # Trivy dalle release GitHub con SHA256 fissato (get.trivy.dev non risolve piu' dal
+  # 2026-11-03, quindi niente setup-trivy). Stessa versione dei job Trivy di security.yml:
+  # per aggiornarlo cambiare versione e hash (file trivy_<ver>_checksums.txt) in tutti e due.
+  TRIVY_VERSION: 0.76.1
+  TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+
 jobs:
-  build-push:
+  setup:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      packages: write
-      security-events: write
-
+      # Pull di latest per il controllo cause.
+      packages: read
+    outputs:
+      auto: ${{ steps.mode.outputs.auto }}
+      # Dry run e dispatch senza rebuild saltano sempre; lo schedule salta se il controllo
+      # non trova cause.
+      skip: ${{ steps.mode.outputs.skip == 'true' && 'true' || steps.check.outputs.skip || 'false' }}
+      version: ${{ steps.mode.outputs.version }}
+      auto_tag: ${{ steps.mode.outputs.auto_tag }}
+      # latest solo al tag di versione piu' alto (o al rebuild di main).
+      tag_latest: ${{ steps.mode.outputs.tag_latest }}
+      pkg_refresh: ${{ steps.mode.outputs.pkg_refresh }}
+      # Causa del rebuild (label cruscottopa.rebuild.reason).
+      reason: ${{ steps.check.outputs.reason || steps.mode.outputs.reason }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      # Traffico in uscita limitato agli host elencati (anche dentro i container). Stessa
+      # allowlist del setup di ComunicaPA: Trivy (binario da GitHub releases, DB da
+      # mirror.gcr.io/ghcr.io), ghcr e mirror Alpine per `apk update` dentro latest.
+      # Run fallita per "blocked" → host nel log del post-step harden-runner o nella pagina
+      # insights della run: aggiungerlo qui se legittimo.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          registry: ${{ env.REGISTRY }}
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            ghcr.io:443
+            pkg-containers.githubusercontent.com:443
+            mirror.gcr.io:443
+            check.trivy.dev:443
+            dl-cdn.alpinelinux.org:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Storia + tag completi: il rebuild ricava l'ultimo tag vX.Y.Z e il controllo
+          # cause conta i commit su main dopo la revision di latest.
+          fetch-depth: 0
+
+      - name: Resolve build mode
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REBUILD_LATEST: ${{ inputs.rebuild_latest }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          auto=false
+          skip=false
+          check=false
+          tag_latest=false
+          reason=
+          if [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "tag" ]]; then
+            if [[ ! "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag non valido: $REF_NAME (atteso vX.Y.Z)"
+              exit 1
+            fi
+            version="$REF_NAME"
+            reason="tag $REF_NAME"
+            # latest solo al tag di versione piu' alto: un hotfix su una versione vecchia
+            # riporterebbe latest indietro.
+            highest=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n 1)
+            if [[ "$REF_NAME" == "$highest" ]]; then
+              tag_latest=true
+            else
+              echo "::notice::$REF_NAME non e' l'ultima versione ($highest): latest non cambia."
+            fi
+          elif [[ "$EVENT_NAME" == "schedule" || "$DRY_RUN" == "true" ]]; then
+            # Rebuild solo se il controllo cause ne trova una; il dry run si ferma li'.
+            auto=true
+            check=true
+            if [[ "$DRY_RUN" == "true" ]]; then skip=true; fi
+          elif [[ "$REBUILD_LATEST" == "true" ]]; then
+            # latest solo da main: da un altro branch pubblicherebbe codice non mergiato.
+            if [[ "$REF" != "refs/heads/main" ]]; then
+              echo "::error::rebuild_latest solo da main (ref: $REF). Per provare il controllo cause: dry_run."
+              exit 1
+            fi
+            auto=true
+            reason="rebuild manuale (workflow_dispatch)"
+          else
+            echo "::notice::Dispatch senza rebuild_latest: niente da buildare."
+            skip=true
+          fi
+          if [[ "$auto" == "true" ]]; then
+            # Versione mostrata in UI e in /health = ultimo tag rilasciato; il tag immagine
+            # latest-YYYYMMDD distingue il rebuild.
+            version=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo dev)
+            tag_latest=true
+          fi
+          {
+            echo "auto=$auto"
+            echo "skip=$skip"
+            echo "check=$check"
+            echo "tag_latest=$tag_latest"
+            echo "reason=$reason"
+            echo "version=${version:-dev}"
+            echo "auto_tag=latest-$(date -u +%Y%m%d)"
+            # Data del giorno: invalida una volta al giorno il layer `apk upgrade` del
+            # Dockerfile, altrimenti la cache registry lo congela e le patch non entrano.
+            echo "pkg_refresh=$(date -u +%F)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Prima di buildare: un tag senza note (docs/releases/<tag>.md) non diventa una release.
+      - name: Note di rilascio
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: bash scripts/release-notes.sh check "$REF_NAME"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.mode.outputs.check == 'true'
+        with:
+          registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Estrai metadata (tag + labels)
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=tag
-            type=raw,value=latest
-
-      # VERSION = tag git (o input manuale) → -ldflags "-X main.AppVersion=..."
-      # nel Dockerfile: la versione compare in UI (footer) e in GET /health.
-      - name: Build e push immagine
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: true
-          build-args: |
-            VERSION=${{ github.event.inputs.tag || github.ref_name }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-
-      # Scan immagine pubblicata (step successivo) — report-only, risultati su tab Security.
-      # Trivy si installa da qui: lo install.sh usato da setup-trivy scarica da
-      # get.trivy.dev, che dal 2026-11-03 non risolve più (NXDOMAIN). Binario
-      # dalle release GitHub con SHA256 fissato: per aggiornarlo cambiare
-      # versione e hash (dal file trivy_<ver>_checksums.txt della release).
       - name: Install Trivy
-        env:
-          TRIVY_VERSION: 0.76.1
-          TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+        if: steps.mode.outputs.check == 'true'
         run: |
           curl -fsSL -o /tmp/trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
           echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
@@ -77,18 +184,285 @@ jobs:
           tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Trivy image scan
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          skip-setup-trivy: true
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          format: sarif
-          output: trivy-image.sarif
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          exit-code: "0"
+      # Cause a (commit su main), b (patch Alpine), c (CVE HIGH/CRITICAL con fix); esito nel
+      # summary della run. Un controllo che non riesce a verificare conta come causa.
+      - name: Rebuild check
+        id: check
+        if: steps.mode.outputs.check == 'true'
+        env:
+          MAIN_REF: origin/main
+        run: bash scripts/rebuild-check.sh
 
-      - name: Upload Trivy results to Security tab
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
+  build-push:
+    needs: setup
+    if: needs.setup.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      # SARIF Trivy nella tab Security.
+      security-events: write
+      # Firma keyless cosign e attestazioni: certificato Sigstore sull'identita' OIDC del workflow.
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      tags: ${{ steps.meta.outputs.tags }}
+    steps:
+      # Audit, non block: il build scarica anche i moduli Go (proxy.golang.org,
+      # sum.golang.org e le loro CDN), che ComunicaPA non usa: l'allowlist non si ricava dai
+      # suoi job. Dopo la prima release reale: host dalla pagina insights della run → block.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          sarif_file: trivy-image.sarif
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Tag da applicare SOLO dopo scansione, firma e smoke (job publish): tag git → vX.Y.Z
+      # (+ latest se e' il piu' alto); rebuild → latest-YYYYMMDD + latest.
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # Senza, metadata-action aggiunge `latest` a ogni tag git (flavor latest=auto).
+          flavor: latest=false
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ needs.setup.outputs.tag_latest == 'true' }}
+            type=raw,value=${{ needs.setup.outputs.auto_tag }},enable=${{ needs.setup.outputs.auto == 'true' }}
+          labels: |
+            cruscottopa.rebuild.reason=${{ needs.setup.outputs.reason }}
+
+      # Push solo per digest, senza nessun tag: un'immagine che non passa i controlli resta
+      # un digest orfano e non e' mai raggiungibile da un tag.
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          # Ripesca sempre le immagini base (stesso digest del Dockerfile).
+          pull: true
+          # Attestazioni BuildKit nel registry accanto all'immagine (non firmate).
+          sbom: true
+          provenance: mode=max
+          labels: ${{ steps.meta.outputs.labels }}
+          # VERSION → -ldflags "-X main.AppVersion=...": versione in UI e in GET /health.
+          build-args: |
+            VERSION=${{ needs.setup.outputs.version }}
+            PKG_REFRESH=${{ needs.setup.outputs.pkg_refresh }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+
+      - name: Install Trivy
+        run: |
+          curl -fsSL -o /tmp/trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  /tmp/trivy.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Tag vX.Y.Z: bloccante assoluto, CRITICAL/HIGH con fix fermano la pubblicazione.
+      # Rebuild di latest: gate di NON REGRESSIONE — si pubblica se l'immagine nuova non ha
+      # vulnerabilita' assenti dalla latest attuale (bloccare in assoluto impedirebbe anche
+      # il rebuild che ne corregge altre). Le residue restano nella tab Security (SARIF).
+      - name: Trivy (bloccante sui tag, non regressione sul rebuild)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          trivy image --download-db-only --quiet
+          opts=(image --quiet --skip-db-update --scanners vuln --severity "CRITICAL,HIGH"
+            --ignore-unfixed --ignorefile .trivyignore)
+          trivy "${opts[@]}" --format sarif --output trivy-release.sarif "$IMAGE@$DIGEST"
+          trivy "${opts[@]}" --format json --output "$RUNNER_TEMP/head.json" "$IMAGE@$DIGEST"
+          keys='[.Results[]?.Vulnerabilities[]? | "\(.VulnerabilityID) \(.PkgName)"] | unique | .[]'
+          jq -r "$keys" "$RUNNER_TEMP/head.json" > "$RUNNER_TEMP/head.txt"
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            if [[ -s "$RUNNER_TEMP/head.txt" ]]; then
+              echo "::error::Vulnerabilita' HIGH/CRITICAL con fix nell'immagine del tag:"
+              cat "$RUNNER_TEMP/head.txt"
+              exit 1
+            fi
+            echo "Nessuna vulnerabilita' HIGH/CRITICAL con fix."
+            exit 0
+          fi
+          : > "$RUNNER_TEMP/base.txt"
+          if docker pull --quiet "$IMAGE:latest" >/dev/null 2>&1; then
+            trivy "${opts[@]}" --format json --output "$RUNNER_TEMP/base.json" "$IMAGE:latest"
+            jq -r "$keys" "$RUNNER_TEMP/base.json" > "$RUNNER_TEMP/base.txt"
+          fi
+          new=$(sort -u "$RUNNER_TEMP/head.txt" | comm -23 - <(sort -u "$RUNNER_TEMP/base.txt"))
+          if [[ -n "$new" ]]; then
+            echo "::error::Regressione: vulnerabilita' HIGH/CRITICAL con fix assenti dalla latest attuale:"
+            echo "$new"
+            exit 1
+          fi
+          if [[ -s "$RUNNER_TEMP/head.txt" ]]; then
+            echo "::warning::Nessuna regressione, ma restano vulnerabilita' HIGH/CRITICAL con fix (gia' in latest):"
+            cat "$RUNNER_TEMP/head.txt"
+          fi
+
+      # SBOM CycloneDX dell'immagine (stesso Trivy della scansione), attestato sotto.
+      - name: SBOM (Trivy)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: trivy image --quiet --skip-db-update --format cyclonedx --output sbom.cdx.json "$IMAGE@$DIGEST"
+
+      # Attestazioni firmate (Sigstore) e registrate su GitHub, legate al digest:
+      # provenance SLSA (repo, commit, workflow e run) e SBOM.
+      - name: Attestazione provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+
+      - name: Attestazione SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: sbom.cdx.json
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # Firma keyless del digest (non del tag, che e' mobile). Verifica: comando nelle note
+      # della release GitHub (scripts/release-notes.sh body).
+      - name: Firma immagine (cosign)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+
+      - name: Upload Trivy scan results
+        if: always() && hashFiles('trivy-release.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: trivy-release.sarif
+          category: trivy-release
+
+  # Container avviato dal digest appena firmato, con le restrizioni di docker-compose.yml:
+  # se fallisce nessun tag si sposta e `latest` resta quello precedente.
+  smoke:
+    needs: [setup, build-push]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            ghcr.io:443
+            pkg-containers.githubusercontent.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Smoke test
+        env:
+          DIGEST: ${{ needs.build-push.outputs.digest }}
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: |
+          docker pull -q "$IMAGE@$DIGEST"
+          bash scripts/smoke-image.sh "$IMAGE@$DIGEST" "$VERSION"
+
+  # Solo ora l'immagine diventa raggiungibile per tag (indice copiato cosi' com'e',
+  # attestazioni comprese).
+  publish:
+    needs: [setup, build-push, smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            ghcr.io:443
+            pkg-containers.githubusercontent.com:443
+
+      # Niente setup-buildx: imagetools create lavora solo sul registry, basta il buildx del
+      # runner (setup-buildx scaricherebbe BuildKit da Docker Hub, fuori dall'allowlist).
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pubblica tag
+        env:
+          DIGEST: ${{ needs.build-push.outputs.digest }}
+          TAGS: ${{ needs.build-push.outputs.tags }}
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r t; do
+            [ -n "$t" ] && args+=(-t "$t")
+          done <<< "$TAGS"
+          [ "${#args[@]}" -gt 0 ] || { echo "::error::Nessun tag da pubblicare"; exit 1; }
+          docker buildx imagetools create "${args[@]}" "$IMAGE@$DIGEST"
+          echo "::notice::$IMAGE@$DIGEST → $(tr '\n' ' ' <<< "$TAGS")"
+
+  # Release GitHub del tag, solo a immagine pubblicata: note scritte nella PR della versione
+  # (docs/releases/<tag>.md) + digest e comandi di verifica. «Latest» su GitHub come su GHCR:
+  # solo al tag di versione piu' alto. Rilanciata, aggiorna la release esistente.
+  github-release:
+    needs: [setup, build-push, publish]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Crea o aggiorna la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          LATEST: ${{ needs.setup.outputs.tag_latest }}
+          DIGEST: ${{ needs.build-push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          bash scripts/release-notes.sh body "$TAG" "$DIGEST" > release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file release-notes.md --latest="$LATEST"
+          else
+            gh release create "$TAG" --verify-tag --title "CruscottoPA $TAG" \
+              --notes-file release-notes.md --latest="$LATEST"
+          fi

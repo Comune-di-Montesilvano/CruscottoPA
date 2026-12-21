@@ -32,10 +32,11 @@ func TestPersonalizzaCSS(t *testing.T) {
 			t.Errorf("plancia.css: manca %q", want)
 		}
 	}
-	// Con «effetti di animazione» spenti: solo il bordo, niente tremolio.
-	re := regexp.MustCompile(`@media \(prefers-reduced-motion: reduce\) \{[^}]*body\.personalizza[^{]*\{ animation: none; \}`)
-	if !re.MatchString(css) {
-		t.Error("plancia.css: il tremolio non rispetta prefers-reduced-motion")
+	// Con «effetti di animazione» spenti: solo il bordo, niente tremolio (blocco unico in motion.css).
+	mb, _ := os.ReadFile("../../web/static/css/motion.css")
+	re := regexp.MustCompile(`@media \(prefers-reduced-motion: reduce\) \{[^@]*body\.personalizza \.tile \{ animation: none !important; \}`)
+	if !re.Match(mb) {
+		t.Error("motion.css: il tremolio non rispetta prefers-reduced-motion")
 	}
 }
 

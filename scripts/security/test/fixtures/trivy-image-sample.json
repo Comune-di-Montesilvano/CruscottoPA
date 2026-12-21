@@ -1,0 +1,56 @@
+{
+ "SchemaVersion": 2,
+ "ArtifactName": "ghcr.io/comune-di-montesilvano/cruscottopa:latest",
+ "ArtifactType": "container_image",
+ "Results": [
+  {
+   "Target": "ghcr.io/comune-di-montesilvano/cruscottopa:latest (alpine 3.24.1)",
+   "Class": "os-pkgs",
+   "Type": "alpine",
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2099-0001",
+     "PkgName": "libexample",
+     "InstalledVersion": "1.0.0-r0",
+     "FixedVersion": "1.0.1-r0",
+     "Severity": "HIGH"
+    },
+    {
+     "VulnerabilityID": "CVE-2099-0002",
+     "PkgName": "libexample",
+     "InstalledVersion": "1.0.0-r0",
+     "FixedVersion": "1.0.1-r0",
+     "Severity": "MEDIUM"
+    }
+   ]
+  },
+  {
+   "Target": "app/cruscottopa",
+   "Class": "lang-pkgs",
+   "Type": "gobinary",
+   "Vulnerabilities": [
+    {
+     "VulnerabilityID": "CVE-2099-0101",
+     "PkgName": "stdlib",
+     "InstalledVersion": "v1.27.5",
+     "FixedVersion": "1.27.6",
+     "Severity": "HIGH",
+     "VendorIDs": [
+      "GO-2099-0001"
+     ]
+    },
+    {
+     "VulnerabilityID": "CVE-2022-32149",
+     "PkgName": "golang.org/x/text",
+     "InstalledVersion": "v0.3.7",
+     "FixedVersion": "0.3.8",
+     "Severity": "HIGH",
+     "VendorIDs": [
+      "GHSA-69ch-w2m2-3vjp",
+      "GO-2022-1059"
+     ]
+    }
+   ]
+  }
+ ]
+}

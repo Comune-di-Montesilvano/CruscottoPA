@@ -11,7 +11,7 @@ docker run --rm \
 	-v "$root/web/static/vendor":/out \
 	node:26-alpine sh -ec '
 		cp -r /src /w && cd /w
-		npm install -g --no-fund --no-audit "$(node -p "require(\"./package.json\").packageManager")"
+		sh install-pnpm.sh
 		CI=true pnpm install --frozen-lockfile
 		OUT_DIR=/out pnpm build
 	'

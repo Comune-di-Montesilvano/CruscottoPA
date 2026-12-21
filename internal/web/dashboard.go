@@ -118,7 +118,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	index := buildSearchIndex(d) // la ricerca resta nell'ordine dell'admin
 	layout := s.layoutFor(me, &d, f)
-	s.render(w, http.StatusOK, "dashboard.html", dashboardView{
+	s.renderPlancia(w, r, http.StatusOK, "dashboard.html", dashboardView{
 		Hero:        hero,
 		Pill:        s.pill(),
 		Month:       month,
@@ -194,7 +194,7 @@ func (s *Server) handleAvvisi(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, err)
 		return
 	}
-	s.render(w, http.StatusOK, "avvisi.html", avvisiView{Alerts: f.alertList(alerts), Version: s.version, Admin: s.viewerIsAdmin(r)})
+	s.renderPlancia(w, r, http.StatusOK, "avvisi.html", avvisiView{Alerts: f.alertList(alerts), Version: s.version, Admin: s.viewerIsAdmin(r)})
 }
 
 // greeting: stesse soglie di dashboard.js (che lo aggiorna lato client).
