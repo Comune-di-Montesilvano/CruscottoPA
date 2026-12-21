@@ -87,12 +87,16 @@ dialog.is-leaving::backdrop { animation: mo-fade var(--motion-base) var(--ease-o
 /* ── Elastico ai limiti dello scorrimento (motion.js, --rb al massimo 12px) ── */
 .rb-active > *, .rb-release > * { transform: translateY(var(--rb, 0px)); }
 .rb-release > * { transition: transform 480ms var(--ease-spring); }
-/* Pagina intera (body): si spostano i figli di body, mai dialog e popover
-   (top layer) né script. Il rimbalzo nativo si spegne, altrimenti i due si
-   sommano (come nel backoffice). */
+/* Pagina intera (body), solo rotella e trackpad: si spostano i figli di body,
+   mai dialog e popover (top layer) né script. Con un puntatore fine il
+   rimbalzo nativo si spegne, altrimenti i due si sommano (come nel
+   backoffice); al touch resta il nativo (trascina giù per ricaricare,
+   rimbalzo di iOS). */
 body.rb-page-active > :not(dialog, script, [popover], .cp-arm-bubble), body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transform: translateY(var(--rb, 0px)); }
 body.rb-page-release > :not(dialog, script, [popover], .cp-arm-bubble) { transition: transform 480ms var(--ease-spring); }
-html, body { overscroll-behavior-y: none; }
+@media (pointer: fine) {
+	html, body { overscroll-behavior-y: none; }
+}
 
 /* ── Transizioni tra le pagine della plancia ───────── */
 /* Solo qui (motion.css è della plancia): l'admin non le ha. La testata resta

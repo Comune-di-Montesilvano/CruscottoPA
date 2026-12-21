@@ -179,7 +179,7 @@ func TestMotionJS(t *testing.T) {
 	if !strings.Contains(js, "rubberBand(document.body, { page: true })") || !strings.Contains(js, "pageBlocked") {
 		t.Error("motion.js: manca l'elastico della pagina intera")
 	}
-	if !strings.Contains(css, "body.rb-page-active > :not(dialog, script, [popover]") || !strings.Contains(css, "overscroll-behavior-y: none") {
+	if !strings.Contains(css, "body.rb-page-active > :not(dialog, script, [popover], .cp-arm-bubble)") || !strings.Contains(css, "overscroll-behavior-y: none") {
 		t.Error("motion.css: elastico della pagina (senza dialog/popover) e rimbalzo nativo spento")
 	}
 	// Timer di chiusura annullato alla riapertura.
@@ -208,9 +208,7 @@ func TestNoNativeDialogsInPlancia(t *testing.T) {
 	native := regexp.MustCompile(`(^|[^\w.])(window\.)?(confirm|alert)\(`)
 	for _, f := range []string{"dashboard.js", "notifiche.js", "ticket.js", "chat.js", "personalizza.js", "tema.js", "motion.js"} {
 		for _, line := range strings.Split(read("js/"+f), "\n") {
-			if c := strings.Index(line, "//"); c >= 0 {
-				line = line[:c]
-			}
+			line = stripLineComment(line)
 			if native.MatchString(line) {
 				t.Errorf("%s: popup nativo del browser: %s", f, strings.TrimSpace(line))
 			}
@@ -252,4 +250,26 @@ func TestNoNativeDialogsInPlancia(t *testing.T) {
 	if !strings.Contains(js, `"manual"`) {
 		t.Error("motion.js: bolla e toast sono popover manuali (top layer, fuori dall'elastico)")
 	}
+}
+
+// stripLineComment: la riga senza il commento // finale, ignorando i // dentro
+// le stringhe JS ('…', "…", `…` su una riga), così un URL non nasconde codice.
+func stripLineComment(line string) string {
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		switch {
+		case quote != 0:
+			if c == '\\' {
+				i++
+			} else if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"' || c == '`':
+			quote = c
+		case c == '/' && i+1 < len(line) && line[i+1] == '/':
+			return line[:i]
+		}
+	}
+	return line
 }

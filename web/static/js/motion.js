@@ -8,7 +8,8 @@
 //   rubberBand(el)             elastico ai limiti dello scorrimento interno
 //   slide(el, "next"|"prev")   scorrimento nella direzione (carosello, calendario)
 //   armConfirm(btn, { question, warning?, onConfirm })  conferma a due clic
-//   toast(text, { kind: "error"|"info", sticky?, onClose? })  messaggi in pila
+//   toast(text, { kind: "error"|"info", sticky?, onClose?(why) })  messaggi in pila;
+//                              why: "close" (×), "timeout", "evicted" (scalzato dalla pila)
 //   leave(el, done?) / stay(el)  uscita breve prima di hidden (tendina, popup)
 //   earnBadge(btn)             spilla presa dal vivo: pop se mai vista
 // Transizioni tra le pagine: @view-transition in motion.css, direzione qui
@@ -162,9 +163,10 @@
 	// ── Elastico ai limiti dello scorrimento ─────────────
 	// Spostamento nella variabile --rb (classi rb-active mentre si tira,
 	// rb-release durante il ritorno a molla). Contenitori interni: al massimo
-	// 12px. Pagina ({ page: true }, come use-rubber-band del backoffice): la
-	// resistenza è sulla altezza della finestra e si spostano i figli di body,
-	// mai dialog e popover (top layer).
+	// 12px. Pagina ({ page: true }, come use-rubber-band del backoffice): solo
+	// rotella e trackpad (al touch il comportamento nativo: trascina giù per
+	// ricaricare, rimbalzo di iOS); la resistenza è sulla altezza della
+	// finestra e si spostano i figli di body, mai dialog e popover (top layer).
 	const RB_MAX_PX = 12;
 	const RB_RELEASE_MS = 480;
 	const RB_WHEEL_IDLE_MS = 140;
@@ -192,7 +194,7 @@
 		const page = !!(opts && opts.page);
 		const active = page ? "rb-page-active" : "rb-active";
 		const releasing = page ? "rb-page-release" : "rb-release";
-		let raw = 0, touchY = null, touchTarget = null, touchBlocked = null, wheelTimer = 0, releaseTimer = 0;
+		let raw = 0, touchY = null, wheelTimer = 0, releaseTimer = 0;
 		const scroller = () => (page ? document.scrollingElement || root : el);
 		const scrollable = () => page || el.scrollHeight > el.clientHeight + 1;
 		const atTop = () => scroller().scrollTop <= 0;
@@ -222,32 +224,30 @@
 		const ev = page ? window : el;
 		ev.addEventListener("wheel", (e) => {
 			if (reduced() || e.ctrlKey || !scrollable()) return;
-			const down = e.deltaY > 0;
-			if (!(down ? atBottom() : e.deltaY < 0 && atTop()) || pageCanScroll(down)) {
+			// Firefox: deltaMode 1 = righe, 2 = pagine; qui servono pixel.
+			const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+			const down = dy > 0;
+			if (!(down ? atBottom() : dy < 0 && atTop()) || pageCanScroll(down)) {
 				if (raw !== 0) release();
 				return;
 			}
 			// Solo al bordo: risalire gli antenati a ogni scatto costa.
 			if (page && pageBlocked(e.target)) return;
-			raw -= e.deltaY * RB_WHEEL_SCALE;
+			raw -= dy * RB_WHEEL_SCALE;
 			apply();
 			clearTimeout(wheelTimer);
 			wheelTimer = setTimeout(release, RB_WHEEL_IDLE_MS);
 		}, { passive: true });
+		if (page) return; // pagina: al touch il comportamento nativo
 		ev.addEventListener("touchstart", (e) => {
 			touchY = e.touches[0] ? e.touches[0].clientY : null;
-			touchTarget = e.target;
-			touchBlocked = null;
 		}, { passive: true });
 		ev.addEventListener("touchmove", (e) => {
 			if (reduced() || touchY === null || !scrollable() || !e.touches[0]) return;
 			const y = e.touches[0].clientY;
 			const dy = y - touchY;
 			if ((dy > 0 && atTop()) || (dy < 0 && atBottom())) {
-				if (page) {
-					if (touchBlocked === null) touchBlocked = pageBlocked(touchTarget);
-					if (touchBlocked) return;
-				} else if (pageCanScroll(dy < 0)) {
+				if (pageCanScroll(dy < 0)) {
 					touchY = y;
 					if (raw !== 0) release();
 					return;
@@ -259,7 +259,7 @@
 				if (raw !== 0) release();
 			}
 		}, { passive: true });
-		const end = () => { touchY = null; touchTarget = null; release(); };
+		const end = () => { touchY = null; release(); };
 		ev.addEventListener("touchend", end);
 		ev.addEventListener("touchcancel", end);
 	}
@@ -379,8 +379,8 @@
 		a.onBlur = () => disarm();
 		a.onKey = (e) => {
 			if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); disarm(); return; }
-			// Invio tenuto: ogni ripetizione è un clic e confermerebbe dopo la pausa.
-			if (e.key === "Enter" && e.repeat && e.target === btn) e.preventDefault();
+			// Invio o Spazio tenuti: ogni ripetizione è un clic e confermerebbe dopo la pausa.
+			if ((e.key === "Enter" || e.key === " ") && e.repeat && e.target === btn) e.preventDefault();
 		};
 		a.onDown = (e) => { if (!btn.contains(e.target)) disarm(); };
 		window.addEventListener("keydown", a.onKey, true);
@@ -441,23 +441,24 @@
 		x.textContent = "\u00d7";
 		el.append(msg, x);
 		let timer = 0, closed = false;
-		const remove = () => {
+		const remove = (why) => {
 			if (closed) return;
 			closed = true;
 			clearTimeout(timer);
 			const done = () => {
 				el.remove();
 				if (!box.children.length && box.matches(":popover-open")) box.hidePopover();
-				if (typeof o.onClose === "function") o.onClose();
+				if (typeof o.onClose === "function") o.onClose(why);
 			};
 			if (reduced()) { done(); return; }
 			el.classList.add("is-leaving");
 			afterAnimation(el, 400, done);
 		};
-		x.addEventListener("click", remove);
+		x.addEventListener("click", () => remove("close"));
+		el._cpRemove = remove;
 		while (box.children.length >= TOAST_MAX) {
 			const old = box.firstElementChild;
-			old.querySelector(".cp-toast-x").click();
+			old._cpRemove("evicted");
 			if (box.firstElementChild === old) old.remove(); // in uscita: via subito
 		}
 		// Con una finestra modale aperta il resto della pagina è inerte: la pila
@@ -486,8 +487,8 @@
 		}
 		box.append(el);
 		if (!box.matches(":popover-open")) box.showPopover();
-		if (kind === "info" && !o.sticky) timer = setTimeout(remove, TOAST_INFO_MS);
-		return { close: remove };
+		if (kind === "info" && !o.sticky) timer = setTimeout(() => remove("timeout"), TOAST_INFO_MS);
+		return { close: () => remove("close") };
 	}
 
 	// ── Scorrimento nella direzione ──────────────────────

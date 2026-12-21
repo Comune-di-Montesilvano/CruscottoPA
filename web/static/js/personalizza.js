@@ -56,10 +56,11 @@
 		failed = true;
 		say("Non è stato possibile salvare. Ricarico la pagina.");
 		store((s) => s.setItem(KEY, "1"));
-		// Non blocca: la pagina si ricarica dopo ~3 s o alla chiusura del messaggio.
+		// Non blocca: la pagina si ricarica dopo ~3 s o alla chiusura del messaggio
+		// (non se un altro messaggio lo scalza dalla pila: lì aspetta i 3 s).
 		let reloaded = false;
 		const reload = () => { if (!reloaded) { reloaded = true; location.reload(); } };
-		CPMotion.toast("Non è stato possibile salvare la modifica. La pagina si ricarica con l'ultimo ordine salvato.", { kind: "error", onClose: reload });
+		CPMotion.toast("Non è stato possibile salvare la modifica. La pagina si ricarica con l'ultimo ordine salvato.", { kind: "error", onClose: (why) => { if (why !== "evicted") reload(); } });
 		setTimeout(reload, 3000);
 	}
 

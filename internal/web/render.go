@@ -101,6 +101,11 @@ func (s *Server) renderPlancia(w http.ResponseWriter, r *http.Request, status in
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Indietro rivalida contatori, pallini e tema (no-store romperebbe la
+	// bfcache). Chi ha già il suo (chat, ticket: no-store) lo tiene.
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
 	w.WriteHeader(status)
 	w.Write(withTheme(buf.Bytes(), themeFromRequest(r)))
 }
