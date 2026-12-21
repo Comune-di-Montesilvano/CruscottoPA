@@ -38,9 +38,13 @@ FROM alpine:3.24
 ARG VERSION=dev
 LABEL org.opencontainers.image.version="${VERSION}"
 
+# PKG_REFRESH (data del giorno, passata da release.yml) invalida la cache del layer una
+# volta al giorno: `apk upgrade` prende le patch di sicurezza Alpine anche prima che
+# l'immagine base venga ripubblicata (come ComunicaPA).
 # UID/GID fissi non root: compatibile con Podman rootless (nessuna porta < 1024,
 # nessun privilegio richiesto) e con volumi nominati.
-RUN apk add --no-cache ca-certificates tzdata \
+ARG PKG_REFRESH=none
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata \
   && addgroup -g 1001 cruscottopa \
   && adduser -D -u 1001 -G cruscottopa cruscottopa \
   && mkdir -p /data \

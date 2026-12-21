@@ -51,6 +51,10 @@ jobs:
 
       # VERSION = tag git (o input manuale) → -ldflags "-X main.AppVersion=..."
       # nel Dockerfile: la versione compare in UI (footer) e in GET /health.
+      - name: Data del giorno (PKG_REFRESH)
+        id: day
+        run: echo "pkg_refresh=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Build e push immagine
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -58,6 +62,7 @@ jobs:
           push: true
           build-args: |
             VERSION=${{ github.event.inputs.tag || github.ref_name }}
+            PKG_REFRESH=${{ steps.day.outputs.pkg_refresh }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
