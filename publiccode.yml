@@ -4,6 +4,7 @@ url: https://github.com/Comune-di-Montesilvano/CruscottoPA
 landingURL: https://github.com/Comune-di-Montesilvano/CruscottoPA
 softwareVersion: 0.28.2
 releaseDate: 2026-12-22
+logo: web/static/img/logo.svg
 platforms:
   - web
 categories:
