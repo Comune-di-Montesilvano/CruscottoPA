@@ -210,12 +210,39 @@ jobs:
       digest: ${{ steps.build.outputs.digest }}
       tags: ${{ steps.meta.outputs.tags }}
     steps:
-      # Audit, non block: il build scarica anche i moduli Go (proxy.golang.org,
-      # sum.golang.org e le loro CDN), che ComunicaPA non usa: l'allowlist non si ricava dai
-      # suoi job. Dopo la prima release reale: host dalla pagina insights della run → block.
+      # Block: allowlist di build-push di ComunicaPA (registry, CDN Docker Hub, npm, Alpine,
+      # Trivy, Sigstore) + moduli Go (proxy.golang.org, che rimanda gli zip a
+      # storage.googleapis.com, e sum.golang.org). Release fallita per "blocked" → host nel
+      # log del post-step harden-runner o nella pagina insights della run: aggiungerlo qui se
+      # legittimo. Nessun rischio per la produzione: build fallito = latest invariato.
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            *.githubapp.com:443
+            ghcr.io:443
+            pkg-containers.githubusercontent.com:443
+            registry-1.docker.io:443
+            auth.docker.io:443
+            production.cloudfront.docker.com:443
+            production.cloudflare.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
+            mirror.gcr.io:443
+            registry.npmjs.org:443
+            dl-cdn.alpinelinux.org:443
+            proxy.golang.org:443
+            sum.golang.org:443
+            storage.googleapis.com:443
+            get.trivy.dev:443
+            check.trivy.dev:443
+            fulcio.sigstore.dev:443
+            rekor.sigstore.dev:443
+            timestamp.sigstore.dev:443
+            tuf-repo-cdn.sigstore.dev:443
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
