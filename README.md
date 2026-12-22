@@ -44,6 +44,9 @@ I dati (database SQLite e file caricati) vivono nel volume nominato `cruscottopa
 
 Puntare lo stack a questo repository, file `docker-compose.yml`, e impostare le variabili di `.env.example` nella sezione *Environment variables* dello stack. Ogni variabile è commentata in `.env.example`.
 
+- `IMAGE_TAG` (default `latest`) sceglie l'immagine: `vX.Y.Z` per fissare una versione, `latest-YYYYMMDD` per tornare al rebuild di un giorno preciso (rollback).
+- `VERIFY_IMAGES=true` fa partire il container solo se la firma dell'immagine è valida (vedi [SECURITY.md](SECURITY.md)); a mano: `scripts/verify-images.sh <tag>`.
+
 ## Riconoscimento dell'utente
 
 Sui PC del dominio il browser si presenta da solo (NTLM, `NTLM_DOMAIN`): la plancia saluta per nome, mostra i contatti da Active Directory, il nome e l'indirizzo IP del PC e i contenuti destinati all'ufficio. Senza riconoscimento la plancia funziona lo stesso, con i soli contenuti pubblici.
@@ -110,7 +113,7 @@ L'editor visuale dell'admin (TipTap) si costruisce con Node **in container**: `s
 
 ## Versioni e release
 
-Il tag git è la versione: `git tag -a v0.13.0 -m … && git push origin v0.13.0` avvia `release.yml`, che compila l'immagine iniettando il tag in `main.AppVersion` (visibile nel footer e in `GET /health`) e la pubblica su GHCR come `:<tag>` e `:latest`.
+Il tag git è la versione: `git tag -a v0.13.0 -m … && git push origin v0.13.0` avvia `release.yml`, che compila l'immagine iniettando il tag in `main.AppVersion` (visibile nel footer e in `GET /health`) e la pubblica su GHCR come `:<tag>` e `:latest`, solo dopo scansione Trivy, smoke test e firma cosign (con provenance SLSA e SBOM). Ogni notte `latest` viene ricostruita se servono patch, con un tag datato `:latest-YYYYMMDD`. Note di rilascio in `docs/releases/<tag>.md`, obbligatorie.
 
 ## Licenza
 
