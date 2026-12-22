@@ -49,6 +49,7 @@ body() {
   printf 'cosign verify %s@%s \\\n' "$IMAGE" "$digest"
   printf '  --certificate-identity-regexp '\''^https://github.com/Comune-di-Montesilvano/CruscottoPA/\\.github/workflows/release\\.yml@refs/(tags/v.*|heads/main)$'\'' \\\n'
   printf '  --certificate-oidc-issuer https://token.actions.githubusercontent.com\n```\n'
+  printf '\nOppure `scripts/verify-images.sh %s` (firma e attestazioni), o `VERIFY_IMAGES=true` nelle variabili dello stack: il container parte solo con la firma valida.\n' "$version"
 }
 
 case "${1:-}" in

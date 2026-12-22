@@ -33,6 +33,28 @@ updates:
       prefix: chore
       include: scope
 
+  # Immagini di terze parti nel compose di produzione (cosign del servizio verify-images,
+  # usata anche da scripts/verify-images.sh): digest fissato, aggiornato qui.
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: daily
+      time: "01:00"
+      timezone: Europe/Rome
+    cooldown:
+      default-days: 30
+    # golang di docker-compose.dev.yml lo allinea al Dockerfile toolchain-version-check.yml.
+    ignore:
+      - dependency-name: golang
+    groups:
+      compose-minor-patch:
+        update-types:
+          - minor
+          - patch
+    commit-message:
+      prefix: chore
+      include: scope
+
   # Dockerfile (node, golang, alpine).
   - package-ecosystem: docker
     directory: "/"

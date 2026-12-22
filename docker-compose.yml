@@ -14,15 +14,60 @@
 #     niente escalation (setuid), filesystem in sola lettura. Scrivono solo il volume /data
 #     e il tmpfs /tmp (file temporanei di SQLite): tmpfs con `mode=`, MAI `uid=`/`gid=`
 #     (Podman: "unknown mount option").
+#   - IMAGE_TAG (default latest): vX.Y.Z per fissare una versione, latest-YYYYMMDD
+#     per tornare al rebuild di un giorno preciso (rollback immediato).
+#   - VERIFY_IMAGES=true: l'immagine parte solo se la firma cosign è di release.yml
+#     di questo repo (servizio verify-images qui sotto).
 #
 # Uso locale:
 #   cp .env.example .env
 #   docker compose up -d --build     (oppure: podman compose up -d --build)
 
 services:
+
+  # Verifica della firma cosign dell'immagine di ${IMAGE_TAG} prima di avviarla
+  # (VERIFY_IMAGES=true): firmata da release.yml di questo repo su un tag v* o su main.
+  # Se fallisce, cruscottopa resta creato ma non avviato e il deploy da Portainer va in
+  # errore: rimettere il tag precedente. Spenta (default), esce subito con successo.
+  # Serve HTTPS verso ghcr.io e i servizi Sigstore (tuf-repo-cdn.sigstore.dev,
+  # rekor.sigstore.dev, anche via HTTPS_PROXY). Le ripartenze del container già creato
+  # (riavvio host, restart policy) non passano di qui. Verifica la firma sul registry,
+  # non una build locale (docker compose up --build).
+  verify-images:
+    # Variante -dev (con shell busybox) per il toggle VERIFY_IMAGES; fissata per digest,
+    # aggiornata da Dependabot docker-compose. Stessa immagine di scripts/verify-images.sh.
+    image: ghcr.io/sigstore/cosign/cosign:v3.1.7-dev@sha256:f63619d72bbf4afa42f7b47a501c4f8dc0e03208878e11cf8d367ce918101316
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /home/nonroot:mode=1777
+    environment:
+      VERIFY_IMAGES: ${VERIFY_IMAGES:-false}
+      IMAGE_TAG: ${IMAGE_TAG:-latest}
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+    entrypoint: ["/busybox/sh", "-ec"]
+    command:
+      - |
+        if [ "$$VERIFY_IMAGES" != "true" ]; then
+          echo "Verifica firme disattivata (VERIFY_IMAGES=$$VERIFY_IMAGES)"
+          exit 0
+        fi
+        cosign verify \
+          --certificate-identity-regexp '^https://github\.com/Comune-di-Montesilvano/CruscottoPA/\.github/workflows/release\.yml@refs/(tags/v.*|heads/main)$$' \
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+          "ghcr.io/comune-di-montesilvano/cruscottopa:$$IMAGE_TAG" >/dev/null
+        echo "Firma verificata: $$IMAGE_TAG"
+
   cruscottopa:
-    image: ghcr.io/comune-di-montesilvano/cruscottopa:latest
+    image: ghcr.io/comune-di-montesilvano/cruscottopa:${IMAGE_TAG:-latest}
     pull_policy: always
+    depends_on:
+      verify-images:
+        condition: service_completed_successfully
     build:
       context: .
       args:
