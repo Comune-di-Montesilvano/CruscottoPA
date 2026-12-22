@@ -1,0 +1,116 @@
+name: Refresh lockfile
+# Preso da ComunicaPA. Dependabot aggiorna solo le dipendenze dirette dell'editor (versioni
+# esatte in web/editor/package.json): le transitive (prosemirror-*, linkifyjs...) restano
+# ferme alla versione del lockfile anche quando esce una patch. Qui, ogni notte,
+# `pnpm update --lockfile-only` le porta all'ultima versione ammessa dai range; se il
+# lockfile cambia apre (o aggiorna) la PR `deps/lockfile-refresh` in auto-merge, con i
+# soliti check (test, build dell'editor, Trivy) come gate e merge dalla merge queue.
+# Solo versioni pubblicate da almeno 30 giorni (`minimumReleaseAge` in minuti, politica del
+# repo; pnpm 12 non ha il flag da riga di comando). pnpm verifica contro l'eta' anche le voci
+# gia' nel lockfile: quelle di main (Dependabot, autofix HIGH/CRITICAL a 48h) vanno in
+# minimumReleaseAgeExclude per la sola esecuzione (scripts/ci/lockfile-locked.mjs), cosi'
+# l'attesa vale solo per le versioni nuove e quelle bloccate restano il minimo (nessun
+# downgrade). pnpm-workspace.yaml torna com'era prima del commit.
+# Go non ne ha bisogno: con la minimal version selection go.sum non si muove da solo, le
+# indirette le aggiorna Dependabot gomod (`allow: all`).
+# Token GitHub App: push e PR fatti con GITHUB_TOKEN non farebbero partire test.yml. Commit
+# via API (scripts/security/gh-commit.mjs, createCommitOnBranch): «Verified», nessuna
+# credenziale git nel runner, solo i file dell'editor elencati in --allow.
+on:
+  schedule:
+    # 02:00 UTC: dopo il giro Dependabot (01:00 Europe/Rome), prima del rebuild di latest.
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Solo diff, nessuna PR"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lockfile-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BRANCH: deps/lockfile-refresh
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      # Traffico in uscita registrato (audit, non bloccato): host contattati nel log del
+      # post-step e nella pagina insights StepSecurity della run.
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # pnpm dal packageManager dell'editor (hash verificato da install-pnpm.sh), nel Node
+      # dello stage editor del Dockerfile (per digest), come toolchain-version-check.yml.
+      # Utente del runner e prefisso npm in /tmp: nessun file di root nel workspace.
+      - name: pnpm update
+        run: |
+          set -euo pipefail
+          if grep -qE '^(minimumReleaseAge|minimumReleaseAgeExclude):' web/editor/pnpm-workspace.yaml; then
+            echo "::error::minimumReleaseAge gia' in web/editor/pnpm-workspace.yaml: unire le impostazioni nello script"
+            exit 1
+          fi
+          { echo; echo 'minimumReleaseAge: 43200'; node scripts/ci/lockfile-locked.mjs web/editor/pnpm-lock.yaml; } >> web/editor/pnpm-workspace.yaml
+          img=$(sed -nE 's/^FROM (node:[^ ]+) AS editor.*/\1/p' Dockerfile)
+          [ -n "$img" ] || { echo "::error::FROM node:... AS editor non trovato nel Dockerfile"; exit 1; }
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$PWD/web/editor:/w" -w /w "$img" sh -ec '
+              export NPM_CONFIG_PREFIX=/tmp/npm PATH=/tmp/npm/bin:$PATH
+              sh install-pnpm.sh >/dev/null
+              pnpm update --lockfile-only --ignore-scripts
+              pnpm install --lockfile-only --ignore-scripts'
+          git checkout -- web/editor/pnpm-workspace.yaml
+
+      - name: Diff
+        id: diff
+        run: |
+          if git diff --quiet; then
+            echo "Lockfile gia' aggiornato." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat
+            { echo '```diff'; git diff -U0 | grep -E '^[-+]  [^ ]' || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Token GitHub App
+        id: app
+        if: steps.diff.outputs.changed == 'true' && env.DRY_RUN != 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          # Solo il branch deps/lockfile-refresh e la sua PR.
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: PR con auto-merge
+        if: steps.diff.outputs.changed == 'true' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          # Sempre ripartendo da main: la PR della notte prima viene sostituita. Un file fuori
+          # da --allow (pnpm che scrive altrove) fa fallire il commit.
+          node scripts/security/gh-commit.mjs --repo "$GITHUB_REPOSITORY" --branch "$BRANCH" \
+            --base "$(git rev-parse HEAD)" --allow web/editor/pnpm-lock.yaml --allow web/editor/package.json \
+            --message $'chore(deps): refresh lockfile dell\'editor\n\nDipendenze transitive all\'ultima versione ammessa dai range (pubblicata da almeno 30 giorni).'
+          pr=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            gh pr create --head "$BRANCH" --base main --title "chore(deps): refresh lockfile dell'editor" \
+              --body 'Aggiornamento notturno delle dipendenze transitive dell editor (`lockfile-refresh.yml`), mergiato in automatico a CI verde dalla merge queue.'
+          fi
+          # Merge queue: il metodo lo decide la coda (--squash verrebbe rifiutato).
+          gh pr merge --auto "$BRANCH"
